@@ -5,20 +5,32 @@ import { startCriticalSlotAlertJob } from './jobs/critical-slot-alerts.js';
 import { logger } from './logger.js';
 import { runMigrations } from './migrations.js';
 import { connectRedis, disconnectRedis } from './redis.js';
+import { initDemoDatabase, startDemoResetTimer } from './services/demo-service.js';
 
 async function main(): Promise<void> {
-  logger.info(`Starting Watodo backend in ${config.nodeEnv} mode`);
-
-  await connectDatabase();
-
-  if (config.autoMigrate) {
-    await runMigrations();
+  if (config.demoMode) {
+    logger.info('Starting Watodo backend in DEMO mode (PGlite, seeded test data)');
+  } else {
+    logger.info(`Starting Watodo backend in ${config.nodeEnv} mode`);
   }
 
-  try {
-    await connectRedis();
-  } catch (error) {
-    logger.warn({ error }, 'Redis connection failed, continuing without Redis');
+  if (config.demoMode) {
+    // Demo mode: the database module already created a PGlite instance; here
+    // we run migrations, seed permissions + test data and take a golden
+    // snapshot for periodic resets. No PostgreSQL, no Redis.
+    await initDemoDatabase();
+  } else {
+    await connectDatabase();
+
+    if (config.autoMigrate) {
+      await runMigrations();
+    }
+
+    try {
+      await connectRedis();
+    } catch (error) {
+      logger.warn({ error }, 'Redis connection failed, continuing without Redis');
+    }
   }
 
   const app = await buildApp();
@@ -33,16 +45,24 @@ async function main(): Promise<void> {
 
   // Scheduled jobs (not started in tests, which build the app directly).
   let alertJob: NodeJS.Timeout | undefined;
+  let demoResetTimer: NodeJS.Timeout | undefined;
   if (config.nodeEnv !== 'test') {
-    alertJob = startCriticalSlotAlertJob();
+    if (config.demoMode) {
+      demoResetTimer = startDemoResetTimer();
+    } else {
+      alertJob = startCriticalSlotAlertJob();
+    }
   }
 
   const shutdown = async (signal: string) => {
     logger.info(`Received ${signal}, shutting down gracefully...`);
     if (alertJob) clearInterval(alertJob);
+    if (demoResetTimer) clearInterval(demoResetTimer);
     await app.close();
     await disconnectDatabase();
-    await disconnectRedis();
+    if (!config.demoMode) {
+      await disconnectRedis();
+    }
     process.exit(0);
   };
 
@@ -56,6 +76,11 @@ async function main(): Promise<void> {
 }
 
 main().catch(error => {
-  logger.fatal({ error }, 'Failed to start server');
+  // Log the message and stack explicitly: some thrown values (e.g. from
+  // node-pg-migrate) do not serialize as pino error objects and would show
+  // as an empty error: {}.
+  const message = error instanceof Error ? error.message : String(error);
+  const stack = error instanceof Error ? error.stack : undefined;
+  logger.fatal({ err: error, message, stack }, 'Failed to start server');
   process.exit(1);
 });

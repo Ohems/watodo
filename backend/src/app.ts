@@ -14,6 +14,21 @@ export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
       level: config.logLevel,
+      // pino-pretty transport in development so Fastify's own logs use the same
+      // human-readable format as the app logger (src/logger.ts) instead of raw
+      // JSON. Omitted in other modes.
+      ...(config.nodeEnv === 'development'
+        ? {
+            transport: {
+              target: 'pino-pretty',
+              options: {
+                colorize: true,
+                translateTime: 'SYS:standard',
+                ignore: 'pid,hostname',
+              },
+            },
+          }
+        : {}),
     },
     trustProxy: true,
   });

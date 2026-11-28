@@ -69,7 +69,9 @@
     "signInWith": "Kirjaudu sisään: {{provider}}",
     "logoAlt": "Watodo",
     "noProviders": "Kirjautumistapoja ei ole määritetty tälle palvelimelle.",
-    "serviceUnavailable": "Palvelu ei ole tällä hetkellä käytettävissä. Palvelimeen ei saatu yhteyttä. Yritä myöhemmin uudelleen."
+    "serviceUnavailable": "Palvelu ei ole tällä hetkellä käytettävissä. Palvelimeen ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
+    "enterDemo": "Siirry demotilaan",
+    "demoDescription": "Tutustu Watodoon valmiiksi ladatulla demodatalla. Muutokset nollataan ajoittain."
   },
   "error": {
     "oops": "Hups!",

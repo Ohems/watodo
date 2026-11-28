@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { seedTestData } from '../scripts/seed-data.js';
 import { db } from '../src/database.js';
+import { seedTestData } from '../src/seed-data.js';
 import { getOccurrences } from '../src/services/event-service.js';
 import { resetDatabase } from './helpers/fixtures.js';
 

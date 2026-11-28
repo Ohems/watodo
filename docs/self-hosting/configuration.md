@@ -65,3 +65,18 @@ npx web-push generate-vapid-keys
 
 Then set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a contact for
 the push service, usually a `mailto:` address).
+
+## Demo mode (optional)
+
+Set `DEMO_MODE=true` to run the instance as a public demo: it uses an in-process
+PGlite database (no PostgreSQL or Redis needed), seeds it with test data on
+startup, and resets it periodically. See [Demo mode](/self-hosting/demo-mode).
+When demo mode is active, `DATABASE_URL`, `REDIS_URL`, the OAuth provider
+variables and the notification delivery variables are ignored, and no email or
+push notifications are ever sent.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DEMO_MODE` | `false` | Set to `true` to run as a demo instance (mutually exclusive with normal mode) |
+| `DEMO_RESET_INTERVAL_MINUTES` | `30` | How often the demo database is reset, discarding all visitor changes |
+| `DEMO_SNAPSHOT_MAX_AGE_HOURS` | `24` | When the seed snapshot is older than this, the database is re-seeded from scratch with current dates on the next reset (the seed data is time-relative) |

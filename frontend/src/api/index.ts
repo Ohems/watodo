@@ -15,6 +15,7 @@ export {
   setToken,
 } from './base.js';
 export * from './certifications.js';
+export * from './demo.js';
 export * from './events.js';
 export * from './notifications.js';
 export * from './organization-users.js';

@@ -40,6 +40,7 @@ export default defineConfig({
             { text: 'Running with Docker', link: '/self-hosting/docker' },
             { text: 'Configuration', link: '/self-hosting/configuration' },
             { text: 'OAuth login providers', link: '/self-hosting/oauth-providers' },
+            { text: 'Demo mode', link: '/self-hosting/demo-mode' },
             { text: 'Production deployment', link: '/self-hosting/production' },
           ],
         },

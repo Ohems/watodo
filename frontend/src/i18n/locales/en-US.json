@@ -69,7 +69,9 @@
     "signInWith": "Sign in with {{provider}}",
     "logoAlt": "Watodo",
     "noProviders": "No login methods are configured on this server.",
-    "serviceUnavailable": "The service is currently unavailable. The server could not be reached. Please try again later."
+    "serviceUnavailable": "The service is currently unavailable. The server could not be reached. Please try again later.",
+    "enterDemo": "Enter demo mode",
+    "demoDescription": "Explore Watodo with pre-loaded demo data. Changes are reset periodically."
   },
   "error": {
     "oops": "Oops!",

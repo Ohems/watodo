@@ -51,6 +51,15 @@ export const config = {
   smtpSecure: process.env.SMTP_SECURE === 'true',
   smtpUser: process.env.SMTP_USER ?? '',
   smtpPass: process.env.SMTP_PASS ?? '',
+  // Demo mode: the instance runs entirely on an in-process PGlite database
+  // seeded with test data, resets periodically and never sends email/push
+  // notifications. Mutually exclusive with normal mode: DEMO_MODE=true replaces
+  // PostgreSQL and Redis entirely.
+  demoMode: process.env.DEMO_MODE === 'true',
+  demoResetIntervalMinutes: Number.parseInt(process.env.DEMO_RESET_INTERVAL_MINUTES ?? '30', 10),
+  // The golden snapshot is rebuilt from scratch (fresh seed with current dates)
+  // when it is older than this many hours, because the seed data is time-relative.
+  demoSnapshotMaxAgeHours: Number.parseInt(process.env.DEMO_SNAPSHOT_MAX_AGE_HOURS ?? '24', 10),
 } as const;
 
 export type Config = typeof config;
