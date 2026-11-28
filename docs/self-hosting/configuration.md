@@ -20,6 +20,18 @@ Variables already present in the process environment take precedence over the
 | `REDIS_URL` | `redis://localhost:6379` | Redis connection string |
 | `BASE_URL` | `http://localhost:3000` | Public URL of the backend; used to build OAuth redirect URLs |
 | `APP_URL` | `http://localhost:5173` | Public URL of the web app; used for links inside notification emails |
+| `BODY_LIMIT_BYTES` | `1048576` (1 MB) | Maximum request body size; larger requests are rejected with 413 |
+| `REQUEST_TIMEOUT_MS` | `30000` (30 s) | Requests taking longer than this are terminated |
+| `TRUSTED_PROXY_IPS` | unset | Comma-separated IPs/CIDRs of reverse proxies trusted for `X-Forwarded-For` (used for rate-limit keys). When unset, no proxy is trusted, so the header cannot be spoofed to bypass rate limits. Set this when running behind a reverse proxy |
+
+## Rate limiting
+
+The API applies a rate limit of 300 requests per minute per key. Authenticated
+requests are keyed by access token (so one user cannot exhaust the shared
+per-IP budget behind a proxy); unauthenticated requests are keyed by IP. The
+demo entry endpoint (`POST /api/v1/demo/enter`) has a stricter limit of 10
+requests per minute. Configure trusted proxies via `TRUSTED_PROXY_IPS` (see
+above) so rate-limit keys use the real client IP behind a reverse proxy.
 
 ## Scheduled jobs
 

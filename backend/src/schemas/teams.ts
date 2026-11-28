@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH } from './common.js';
 
 export const teamPushSchema = z.object({
-  name: z.string().min(1),
-  description: z.string().optional(),
+  name: z.string().min(1).max(MAX_NAME_LENGTH),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
   organizationId: z.uuid(),
   teamLeaderId: z.uuid().nullable().optional(),
   /** Work roles assigned to the team. */
@@ -12,8 +13,8 @@ export const teamPushSchema = z.object({
 });
 
 export const teamUpdateSchema = z.object({
-  name: z.string().min(1).optional(),
-  description: z.string().optional(),
+  name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
   teamLeaderId: z.uuid().nullable().optional(),
   workRoleIds: z.array(z.number().int()).optional(),
   eventSeriesIds: z.array(z.number().int()).optional(),

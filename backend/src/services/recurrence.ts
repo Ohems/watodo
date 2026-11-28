@@ -16,6 +16,13 @@ const { RRule } = rrule;
  */
 export const MAX_OCCURRENCE_RANGE_MS = 3700 * 24 * 60 * 60 * 1000; // ~10.1 years
 
+/**
+ * Hard cap on the number of occurrences expanded for a single range query.
+ * Without it, a high-frequency rrule (e.g. FREQ=MINUTELY) queried over a wide
+ * range would allocate millions of occurrence objects in one request (DoS).
+ */
+export const MAX_EXPANDED_OCCURRENCES = 10_000;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The part of an event series needed to expand occurrences. */
@@ -61,6 +68,20 @@ const FREQ_BY_NAME: Record<NonNullable<RecurrenceInput>['freq'], Frequency> = {
   WEEKLY: RRule.WEEKLY,
   DAILY: RRule.DAILY,
 };
+
+/**
+ * Frequencies allowed in stored rrule strings. SECONDLY, MINUTELY and HOURLY
+ * are rejected as defense in depth (the Zod input schema already restricts
+ * `freq` to YEARLY/MONTHLY/WEEKLY/DAILY, but a stored string is parsed without
+ * going through that schema). High-frequency rules combined with a wide query
+ * range would expand an unbounded number of occurrences.
+ */
+const ALLOWED_STORED_FREQS: readonly Frequency[] = [
+  RRule.YEARLY,
+  RRule.MONTHLY,
+  RRule.WEEKLY,
+  RRule.DAILY,
+];
 
 const FREQ_NAMES: readonly NonNullable<RecurrenceInput>['freq'][] = [
   'YEARLY',
@@ -311,6 +332,11 @@ function parseStoredRrule(
   if (parsed.freq === undefined) {
     throw new Error(`Invalid stored rrule "${rruleString}": missing FREQ`);
   }
+  if (!ALLOWED_STORED_FREQS.includes(parsed.freq)) {
+    throw new Error(
+      `Disallowed rrule frequency "${parsed.freq}" in stored rrule "${rruleString}": only YEARLY/MONTHLY/WEEKLY/DAILY are allowed`,
+    );
+  }
   try {
     return new RRule({ ...parsed, dtstart: toWallClockDate(series.start, series.timezone) });
   } catch (error) {
@@ -393,6 +419,7 @@ export function expandOccurrences(
     );
     const before = toWallClockDate(new Date(rangeEnd.getTime() + DAY_MS), series.timezone);
     for (const wallClock of rule.between(after, before, true)) {
+      if (results.length >= MAX_EXPANDED_OCCURRENCES) break;
       const original = fromWallClockDate(wallClock, series.timezone);
       addOccurrence(original, exceptionsByOccurrence.get(original.getTime()));
     }

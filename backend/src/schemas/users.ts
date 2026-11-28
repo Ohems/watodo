@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { SUPPORTED_LANGUAGES } from '../i18n/index.js';
-import { createdAtSchema, updatedAtSchema } from './common.js';
+import {
+  createdAtSchema,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_NAME_LENGTH,
+  updatedAtSchema,
+} from './common.js';
 
 export const userStateSchema = z.enum(['active', 'inactive']);
 
@@ -31,9 +36,9 @@ export const phoneNumberSchema = z
   .regex(/^\+[1-9]\d{6,14}$/, 'Phone number must include the country code (e.g. +358401234567)');
 
 export const userPushSchema = z.object({
-  name: z.string().optional(),
+  name: z.string().max(MAX_NAME_LENGTH).optional(),
   email: z.email().optional(),
-  description: z.string().nullable().optional(),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).nullable().optional(),
   state: userStateSchema.optional(),
 });
 
@@ -49,9 +54,9 @@ export const userSchema = userPushSchema.extend({
  * concern.
  */
 export const userSelfUpdateSchema = z.object({
-  name: z.string().min(1).optional(),
+  name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
   email: z.email().optional(),
-  description: z.string().nullable().optional(),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).nullable().optional(),
   phoneNumber: phoneNumberSchema.nullable().optional(),
   language: languageSchema.optional(),
   weekStart: weekStartSchema.optional(),

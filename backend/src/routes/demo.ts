@@ -9,6 +9,12 @@ import { demoEnterHandler, demoStatusHandler } from '../controllers/demo-control
 export async function demoRoutes(app: FastifyInstance, demoMode: boolean): Promise<void> {
   app.get('/api/v1/demo/status', demoStatusHandler);
   if (demoMode) {
-    app.post('/api/v1/demo/enter', demoEnterHandler);
+    // Stricter rate limit on demo entry: it creates a DB session, so cap it
+    // well below the global limit to slow down automated abuse.
+    app.post(
+      '/api/v1/demo/enter',
+      { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+      demoEnterHandler,
+    );
   }
 }

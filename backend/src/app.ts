@@ -30,7 +30,13 @@ export async function buildApp(): Promise<FastifyInstance> {
           }
         : {}),
     },
-    trustProxy: true,
+    // Explicit body size cap (default 1 MB) and request timeout so slow or
+    // oversized requests cannot hold connections/memory indefinitely.
+    bodyLimit: config.bodyLimitBytes,
+    requestTimeout: config.requestTimeoutMs,
+    // Only trust X-Forwarded-For from the configured reverse proxies. When
+    // unset, no proxy is trusted, so the rate-limit key cannot be spoofed.
+    trustProxy: config.trustedProxyIps ? config.trustedProxyIps.split(',') : false,
   });
 
   await app.register(helmet);
@@ -39,8 +45,14 @@ export async function buildApp(): Promise<FastifyInstance> {
     credentials: true,
   });
   await app.register(rateLimit, {
-    max: 1000,
+    max: 300,
     timeWindow: '1 minute',
+    // Key authenticated requests by token (falling back to IP) so one user
+    // cannot exhaust the per-IP budget shared behind a proxy.
+    keyGenerator: request => {
+      const token = (request.headers['x-token'] as string | undefined)?.trim();
+      return token ? `token:${token}` : (request.ip ?? 'unknown');
+    },
   });
 
   await app.register(cookie);

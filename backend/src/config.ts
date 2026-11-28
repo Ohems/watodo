@@ -60,6 +60,13 @@ export const config = {
   // The golden snapshot is rebuilt from scratch (fresh seed with current dates)
   // when it is older than this many hours, because the seed data is time-relative.
   demoSnapshotMaxAgeHours: Number.parseInt(process.env.DEMO_SNAPSHOT_MAX_AGE_HOURS ?? '24', 10),
+  // Hardening: request body size cap (bytes) and request timeout (ms).
+  bodyLimitBytes: Number.parseInt(process.env.BODY_LIMIT_BYTES ?? '1048576', 10),
+  requestTimeoutMs: Number.parseInt(process.env.REQUEST_TIMEOUT_MS ?? '30000', 10),
+  // Comma-separated list of reverse-proxy IPs/CIDRs that are trusted for
+  // X-Forwarded-For. When unset, no proxy is trusted (rate-limit key is the
+  // direct peer address, which cannot be spoofed).
+  trustedProxyIps: process.env.TRUSTED_PROXY_IPS ?? '',
 } as const;
 
 export type Config = typeof config;

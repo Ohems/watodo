@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  MAX_BODY_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_SEARCH_LENGTH,
+  MAX_TITLE_LENGTH,
+  MAX_VALUE_LENGTH,
+} from './common.js';
 
 /** ISO 8601 weekday: 1 = Monday .. 7 = Sunday. */
 export const isoWeekdaySchema = z.number().int().min(1).max(7);
@@ -39,8 +46,8 @@ export const recurrenceSchema = z
   .nullable();
 
 export const eventSeriesPushSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().nullable().optional(),
+  title: z.string().min(1).max(MAX_TITLE_LENGTH),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).nullable().optional(),
   calendarId: z.uuid(),
   start: z.iso.datetime(),
   durationMinutes: z.number().int().min(1).max(43200).optional(),
@@ -102,8 +109,8 @@ export const rescheduleOccurrenceSchema = z.object({
 });
 
 export const eventWorkRolePushSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().optional(),
+  title: z.string().min(1).max(MAX_TITLE_LENGTH),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
   occurrenceStart: z.iso.datetime().nullable().optional(),
   /** Scope the slot to a materialized occurrence (inherited copy). */
   occurrenceId: z.number().int().nullable().optional(),
@@ -137,12 +144,12 @@ export const staffingWorkloadQuerySchema = z.object({
 export type StaffingWorkloadQuery = z.infer<typeof staffingWorkloadQuerySchema>;
 
 export const eventCommentPushSchema = z.object({
-  body: z.string().min(1),
+  body: z.string().min(1).max(MAX_BODY_LENGTH),
   occurrenceStart: z.iso.datetime().nullable().optional(),
 });
 
 export const eventCommentUpdateSchema = z.object({
-  body: z.string().min(1),
+  body: z.string().min(1).max(MAX_BODY_LENGTH),
 });
 
 export const eventCommentsQuerySchema = z.object({
@@ -161,9 +168,9 @@ export const eventWorkRolesQuerySchema = z.object({
 // push/update schemas are only used at the series level; occurrence-level
 // writes may only set the value (eventInfoSlotValueSchema).
 export const eventInfoSlotPushSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().optional(),
-  value: z.string().nullable().optional(),
+  title: z.string().min(1).max(MAX_TITLE_LENGTH),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
+  value: z.string().max(MAX_VALUE_LENGTH).nullable().optional(),
 });
 
 export const eventInfoSlotUpdateSchema = eventInfoSlotPushSchema.partial();
@@ -171,7 +178,7 @@ export const eventInfoSlotUpdateSchema = eventInfoSlotPushSchema.partial();
 // Occurrence-level update: only the filled text may change; info slots cannot
 // be added or deleted per occurrence.
 export const eventInfoSlotValueSchema = z.object({
-  value: z.string().nullable(),
+  value: z.string().max(MAX_VALUE_LENGTH).nullable(),
 });
 
 export const eventInfoSlotsQuerySchema = z.object({
@@ -196,7 +203,7 @@ export type AssignmentCandidatesQuery = z.infer<typeof assignmentCandidatesQuery
 export const eventSeriesListQuerySchema = z.object({
   page: z.coerce.number().int().min(0).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
-  search: z.string().optional(),
+  search: z.string().max(MAX_SEARCH_LENGTH).optional(),
   startFrom: z.iso.datetime().optional(),
   startTo: z.iso.datetime().optional(),
   siteId: z.uuid().optional(),
