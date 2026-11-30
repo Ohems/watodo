@@ -3,7 +3,7 @@ import { Box, Loader, MantineProvider } from '@mantine/core';
 import { useEffect } from 'react';
 import { Provider } from 'react-redux';
 import { Route, Routes } from 'react-router-dom';
-import { useGetCurrentUserQuery } from './api/index.js';
+import { clearToken, useGetCurrentUserQuery } from './api/index.js';
 import NavBar from './components/NavBar/NavBar.js';
 import i18n from './i18n/index.js';
 import AbsencesPage from './pages/Absences/AbsencesPage.js';
@@ -44,6 +44,10 @@ function AppContent() {
   }, [currentUser]);
 
   if (isError) {
+    // Drop a stale token from localStorage (e.g. left over from a previous
+    // session) so the next request falls back to the httpOnly cookie set by
+    // the OAuth callback instead of keep sending the invalid header.
+    clearToken();
     return <LoginPage />;
   }
 
