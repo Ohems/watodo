@@ -217,6 +217,7 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 ### API Endpoints
 
 - `GET /api/health` - Health check (no auth)
+- `GET /api/v1/instance-config` - Instance-level settings (`{ multiOrg }`; no auth). The frontend uses it to hide the organization selector and organization name badges when the instance runs in single-org mode (`MULTI_ORG` unset/false, the default)
 - `GET /api/v1/auth/providers` - List supported auth providers (no auth)
 - `GET /api/v1/locales/:lng` - Server-owned locale bundle for a supported language (`en-GB`, `en-US`, `fi`; no auth). Currently contains the `notifications` message templates; the frontend merges them into its i18n resources and renders notifications with them
 - `GET /api/v1/auth/:provider/login` - Start OAuth flow (discord, google, microsoft)
@@ -683,6 +684,7 @@ Key ones:
 - `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` - Microsoft OAuth credentials
 - `BASE_URL` - Public URL of the backend (used for OAuth redirect)
 - `APP_URL` - Public URL of the web app (used for links inside notification emails)
+- `MULTI_ORG` - Set to `true` to enable multi-organization mode (default: single-org mode, which hides the organization selector and organization name badges in the UI)
 - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` - Web push (VAPID) keys, generate once with `npx web-push generate-vapid-keys`; empty keys disable push delivery. Production must be served over HTTPS, and iOS requires the installed PWA (iOS 16.4+)
 - `MAIL_PROVIDER` / `MAIL_FROM` - Email delivery backend (`resend` | `mailgun` | `usesend` | `smtp`) and sender address; unset `MAIL_PROVIDER` disables email delivery. Per-provider credentials: `RESEND_API_KEY`; `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` / `MAILGUN_REGION`; `USESEND_API_KEY` / `USESEND_BASE_URL` (self-hosted useSend); `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` (needs the optional `nodemailer` dependency)
 - `PORT` / `HOST` - Server bind address (default: 3000 / 0.0.0.0)

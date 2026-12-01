@@ -78,6 +78,16 @@ npx web-push generate-vapid-keys
 Then set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a contact for
 the push service, usually a `mailto:` address).
 
+## Multi-organization mode (optional)
+
+The app supports multiple organizations per instance, but most deployments serve
+a single one. The default is single-org mode: the organization selector and all
+organization name badges (on events, notifications, etc.) are hidden in the UI.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MULTI_ORG` | `false` | Set to `true` to enable multi-organization mode and show the organization selector and organization name badges |
+
 ## Demo mode (optional)
 
 Set `DEMO_MODE=true` to run the instance as a public demo: it uses an in-process

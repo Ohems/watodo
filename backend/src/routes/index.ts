@@ -7,6 +7,7 @@ import { certificationRoutes } from './certifications.js';
 import { demoRoutes } from './demo.js';
 import { eventTypeRoutes } from './event-types.js';
 import { eventRoutes } from './events.js';
+import { instanceConfigRoutes } from './instance-config.js';
 import { localeRoutes } from './locales.js';
 import { notificationRoutes } from './notifications.js';
 import { organizationRoutes } from './organizations.js';
@@ -23,6 +24,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));
   await authRoutes(app);
   await demoRoutes(app, config.demoMode);
+  await instanceConfigRoutes(app);
   await localeRoutes(app);
   await userRoutes(app);
   await absenceRoutes(app);

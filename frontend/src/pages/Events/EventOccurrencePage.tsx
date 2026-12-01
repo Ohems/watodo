@@ -61,6 +61,7 @@ import { QueryError } from '../../components/QueryState/index.js';
 import { SlotAssignees } from '../../components/SlotAssignees/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
 import { useFormatters } from '../../hooks/use-formatters.js';
+import { useMultiOrg } from '../../hooks/use-multi-org.js';
 import { describeRecurrence } from '../../recurrence-label.js';
 import { selectActiveOrganizationId } from '../../store/organization-slice.js';
 import type { BookingConflict, EventComment } from '../../types/index.js';
@@ -97,6 +98,7 @@ function EventOccurrencePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { formatDate, formatDateTime } = useFormatters();
+  const multiOrg = useMultiOrg();
   const { occurrenceRef: occurrenceRefParam } = useParams<{ occurrenceRef: string }>();
 
   const occurrenceRef = occurrenceRefParam ? decodeURIComponent(occurrenceRefParam) : null;
@@ -352,9 +354,11 @@ function EventOccurrencePage() {
             <Text size="sm">
               {t('events.recurrence')}: {describeRecurrence(series.recurrence, t, formatDate)}
             </Text>
-            <Text size="sm" c="dimmed">
-              {t('events.organization')}: {occurrence.organizationName}
-            </Text>
+            {multiOrg && (
+              <Text size="sm" c="dimmed">
+                {t('events.organization')}: {occurrence.organizationName}
+              </Text>
+            )}
           </Stack>
         </Card>
 

@@ -9,6 +9,12 @@ export type DateFormat = 'ymd' | 'mdy' | 'dmy';
 /** Time format used when displaying times: 24-hour or 12-hour clock. */
 export type TimeFormat = '24h' | '12h';
 
+/** Instance-level settings served by GET /api/v1/instance-config. */
+export interface InstanceConfig {
+  /** True when the instance serves multiple organizations (MULTI_ORG=true). */
+  multiOrg: boolean;
+}
+
 export interface User {
   id: string;
   name: string;

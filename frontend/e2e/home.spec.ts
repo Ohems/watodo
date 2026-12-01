@@ -4,6 +4,7 @@ import {
   gotoApp,
   interceptMutation,
   mockCommonApis,
+  mockInstanceConfig,
   mockNotifications,
   mockOccurrences,
   ORG_ID,
@@ -118,6 +119,44 @@ test.describe('Home page', () => {
       // Organization name badge
       const orgBadges = page.getByText('Test Org');
       await expect(orgBadges.first()).toBeVisible();
+    });
+
+    test('hides organization name badges in single-org mode', async ({ page }) => {
+      const now = new Date();
+      const inTwoDays = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
+      const occurrences = [
+        makeOccurrence({
+          seriesId: 1,
+          title: 'Community Cleanup',
+          occurrenceStart: inTwoDays.toISOString(),
+          start: inTwoDays.toISOString(),
+          end: new Date(inTwoDays.getTime() + 60 * 60 * 1000).toISOString(),
+        }),
+      ];
+      const notifications = [
+        {
+          id: 1,
+          userId: 'user-1',
+          organizationId: ORG_ID,
+          organizationName: 'Test Org',
+          messageKey: 'workRoleAssigned',
+          params: { role: 'Setup Crew', eventTitle: 'Community Cleanup' },
+          isRead: false,
+          createdAt: '2025-06-15T10:00:00.000Z',
+        },
+      ];
+      await mockCommonApis(page, adminUser());
+      await mockOccurrences(page, occurrences);
+      await mockNotifications(page, notifications, 1);
+      // Later route registrations win: force single-org mode.
+      await mockInstanceConfig(page, { multiOrg: false });
+      await gotoApp(page, '/');
+
+      // Events and notifications are still listed...
+      await expect(page.getByText('Community Cleanup', { exact: true })).toBeVisible();
+      await expect(page.getByText('You have been assigned a work role')).toBeVisible();
+      // ...but the organization name badges are hidden.
+      await expect(page.getByText('Test Org')).toHaveCount(0);
     });
 
     test('shows empty state when no notifications', async ({ page }) => {

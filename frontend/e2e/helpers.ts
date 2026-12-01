@@ -132,6 +132,16 @@ export async function mockOrganizations(
   await page.route('**/api/v1/organizations', route => route.fulfill({ json: orgs }));
 }
 
+/** Mocks the instance-config endpoint. Defaults to multi-org mode. */
+export async function mockInstanceConfig(
+  page: Page,
+  config: { multiOrg?: boolean } = {},
+): Promise<void> {
+  await page.route('**/api/v1/instance-config', route =>
+    route.fulfill({ json: { multiOrg: config.multiOrg ?? true } }),
+  );
+}
+
 /** Mocks the auth providers endpoint. */
 export async function mockAuthProviders(page: Page): Promise<void> {
   await page.route('**/api/v1/auth/providers', route =>
@@ -428,6 +438,7 @@ export async function mockCommonApis(
   await setAuthToken(page);
   await mockCurrentUser(page, user);
   await mockOrganizations(page, orgs);
+  await mockInstanceConfig(page);
   await mockAuthProviders(page);
   await mockLocaleBundles(page);
   await mockNotifications(page);

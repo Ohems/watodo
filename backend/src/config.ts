@@ -51,6 +51,10 @@ export const config = {
   smtpSecure: process.env.SMTP_SECURE === 'true',
   smtpUser: process.env.SMTP_USER ?? '',
   smtpPass: process.env.SMTP_PASS ?? '',
+  // Multi-organization mode. Most deployments serve a single organization;
+  // the default (MULTI_ORG unset or 'false') is single-org mode, where the
+  // frontend hides the organization selector and organization name badges.
+  multiOrg: process.env.MULTI_ORG === 'true',
   // Demo mode: the instance runs entirely on an in-process PGlite database
   // seeded with test data, resets periodically and never sends email/push
   // notifications. Mutually exclusive with normal mode: DEMO_MODE=true replaces

@@ -99,6 +99,8 @@ const NOTIFICATION_BUNDLE_EN_GB = {
 function mockShellRoutes(mock: MockApi) {
   mock.on('GET', '/api/v1/users/@me', mockUser);
   mock.on('GET', '/api/v1/organizations', [mockOrganization]);
+  // Multi-org mode so the organization selector and org name badges render.
+  mock.on('GET', '/api/v1/instance-config', { multiOrg: true });
   mock.on('GET', '/api/v1/locales/en-GB', {
     lng: 'en-GB',
     notifications: NOTIFICATION_BUNDLE_EN_GB,
@@ -347,6 +349,48 @@ describe('Home', () => {
     const url = lastCallUrl(mock, '/api/v1/event-series/occurrences');
     expect(url).toBeDefined();
     expect(new URL(url as string).searchParams.has('organizationId')).toBe(false);
+  });
+
+  it('hides the organization selector and org name badges in single-org mode', async () => {
+    mockShellRoutes(mock);
+    // Later registrations win over the shell mocks.
+    mock.on('GET', '/api/v1/instance-config', { multiOrg: false });
+    await loadBackendBundle('en-GB');
+    const notification: Notification = {
+      id: 1,
+      userId: '1',
+      organizationId: 'org-2',
+      organizationName: 'Other Org',
+      messageKey: 'workRoleAssigned',
+      params: { role: 'Room setup', eventTitle: 'Weekly Community Meeting' },
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    };
+    mock.on('GET', '/api/v1/notifications', {
+      items: [notification],
+      total: 1,
+      page: 0,
+      limit: 10,
+      unreadCount: 1,
+    });
+    mock.on('GET', '/api/v1/event-series/occurrences', [
+      makeOccurrence({
+        seriesId: 1,
+        title: 'Community Cleanup',
+        organizationId: 'org-1',
+        organizationName: 'Community Org',
+      }),
+    ]);
+
+    renderApp('/');
+
+    // Events and notifications are still listed...
+    expect(await screen.findByText('Community Cleanup')).toBeInTheDocument();
+    expect(await screen.findByText('You have been assigned a work role')).toBeInTheDocument();
+    // ...but no organization selector and no organization name badges.
+    expect(screen.queryByRole('combobox', { name: 'Select organisation' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Community Org')).not.toBeInTheDocument();
+    expect(screen.queryByText('Other Org')).not.toBeInTheDocument();
   });
 
   it('shows an error message instead of empty cards when the backend is unreachable', async () => {

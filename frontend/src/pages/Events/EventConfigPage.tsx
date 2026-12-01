@@ -48,6 +48,7 @@ import { BookingConflictsAlert } from '../../components/BookingConflictsAlert/in
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
 import { useFormatters } from '../../hooks/use-formatters.js';
+import { useMultiOrg } from '../../hooks/use-multi-org.js';
 import { describeRecurrenceEnd, describeRecurrencePattern } from '../../recurrence-label.js';
 import { selectActiveOrganizationId } from '../../store/organization-slice.js';
 import type { BookingConflict } from '../../types/index.js';
@@ -61,6 +62,7 @@ function EventConfigPage() {
   const navigate = useNavigate();
   const activeOrganizationId = useAppSelector(selectActiveOrganizationId);
   const { formatDate, formatDateTime } = useFormatters();
+  const multiOrg = useMultiOrg();
   const { data: currentUser } = useGetCurrentUserQuery();
   const canWrite =
     currentUser?.permissions?.includes('admin') === true ||
@@ -267,12 +269,14 @@ function EventConfigPage() {
             {t('events.generalInfo')}
           </Title>
           <Stack gap="md">
-            <Box>
-              <Text size="sm" fw={500} c="dimmed" mb={4}>
-                {t('events.organization')}
-              </Text>
-              <Text>{series.organizationName}</Text>
-            </Box>
+            {multiOrg && (
+              <Box>
+                <Text size="sm" fw={500} c="dimmed" mb={4}>
+                  {t('events.organization')}
+                </Text>
+                <Text>{series.organizationName}</Text>
+              </Box>
+            )}
 
             <Box>
               <Text size="sm" fw={500} c="dimmed" mb={4}>
