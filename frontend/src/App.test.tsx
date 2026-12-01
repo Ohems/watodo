@@ -61,11 +61,13 @@ const mockSeries: EventSeriesManagement = {
   isVisible: true,
   rrule: null,
   recurrence: null,
+  splitFromSeriesId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   siteName: null,
   roomName: null,
   teams: [],
+  splitFromTitle: null,
 };
 
 function renderApp(route = '/', strict = false) {

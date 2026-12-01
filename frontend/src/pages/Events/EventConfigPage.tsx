@@ -29,6 +29,7 @@ import {
   useCreateEventWorkRoleMutation,
   useDeleteEventInfoSlotMutation,
   useDeleteEventWorkRoleMutation,
+  useDeleteExceptionMutation,
   useGetAllRoomsQuery,
   useGetAllSitesQuery,
   useGetAllWorkRolesQuery,
@@ -37,6 +38,7 @@ import {
   useGetEventSeriesManagementQuery,
   useGetTeamsQuery,
   useListEventWorkRolesQuery,
+  useListExceptionsQuery,
   useUpdateEventInfoSlotMutation,
   useUpdateEventSeriesConfigMutation,
   useUpdateEventSeriesMutation,
@@ -46,15 +48,19 @@ import { BookingConflictsAlert } from '../../components/BookingConflictsAlert/in
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
 import { useFormatters } from '../../hooks/use-formatters.js';
+import { describeRecurrenceEnd, describeRecurrencePattern } from '../../recurrence-label.js';
 import { selectActiveOrganizationId } from '../../store/organization-slice.js';
 import type { BookingConflict } from '../../types/index.js';
+
+/** Page size of the exceptions list in the schedule card. */
+const EXCEPTIONS_PAGE_SIZE = 10;
 
 function EventConfigPage() {
   const { t } = useTranslation();
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const activeOrganizationId = useAppSelector(selectActiveOrganizationId);
-  const { formatDateTime } = useFormatters();
+  const { formatDate, formatDateTime } = useFormatters();
   const { data: currentUser } = useGetCurrentUserQuery();
   const canWrite =
     currentUser?.permissions?.includes('admin') === true ||
@@ -83,6 +89,18 @@ function EventConfigPage() {
   const filtersError = sitesError || roomsError || teamsError;
   const [updateConfig, { isLoading: saving }] = useUpdateEventSeriesConfigMutation();
   const [updateSeries, { isLoading: savingDescription }] = useUpdateEventSeriesMutation();
+  const [exceptionsPage, setExceptionsPage] = useState(0);
+  const { data: exceptionsData } = useListExceptionsQuery(
+    validId
+      ? { seriesId, query: { page: exceptionsPage, limit: EXCEPTIONS_PAGE_SIZE } }
+      : skipToken,
+  );
+  const exceptions = exceptionsData?.items ?? [];
+  const exceptionsPages = Math.max(
+    1,
+    Math.ceil((exceptionsData?.total ?? 0) / EXCEPTIONS_PAGE_SIZE),
+  );
+  const [deleteException] = useDeleteExceptionMutation();
 
   const [actionError, setActionError] = useState<string | null>(null);
   // Booking conflicts reported by the last save; the save itself succeeded.
@@ -583,6 +601,94 @@ function EventConfigPage() {
                 {t('events.durationMinutes')}
               </Text>
               <Text>{series.durationMinutes}</Text>
+            </Box>
+
+            <Box>
+              <Text size="sm" fw={500} c="dimmed" mb={4}>
+                {t('events.recurrence')}
+              </Text>
+              <Text>{describeRecurrencePattern(series.recurrence, t)}</Text>
+            </Box>
+
+            <Box>
+              <Text size="sm" fw={500} c="dimmed" mb={4}>
+                {t('events.endDate')}
+              </Text>
+              <Text>
+                {describeRecurrenceEnd(series.recurrence, t, formatDate) || t('events.neverEnds')}
+              </Text>
+            </Box>
+
+            <Box>
+              <Text size="sm" fw={500} c="dimmed" mb={4}>
+                {t('events.exceptions')}
+              </Text>
+              {exceptions.length === 0 ? (
+                <Text size="sm" c="dimmed">
+                  {t('events.noExceptions')}
+                </Text>
+              ) : (
+                <Stack gap={4}>
+                  {exceptions.map(exception => (
+                    <Group key={exception.id} gap="xs" wrap="wrap">
+                      <Text size="sm">{formatDateTime(exception.occurrenceStart)}</Text>
+                      <Badge
+                        size="sm"
+                        variant="light"
+                        color={exception.isCancelled ? 'red' : 'blue'}
+                      >
+                        {exception.isCancelled ? t('events.cancelled') : t('events.rescheduled')}
+                      </Badge>
+                      {exception.overrideStart && (
+                        <Text size="sm" c="dimmed">
+                          {t('events.rescheduledTo', {
+                            start: formatDateTime(exception.overrideStart),
+                          })}
+                        </Text>
+                      )}
+                      {canWrite && (
+                        <Button
+                          size="xs"
+                          variant="light"
+                          onClick={() =>
+                            runTemplateAction(() =>
+                              deleteException({
+                                seriesId: series.id,
+                                occurrenceStart: exception.occurrenceStart,
+                              }).unwrap(),
+                            )
+                          }
+                        >
+                          {t('events.restoreOccurrence')}
+                        </Button>
+                      )}
+                    </Group>
+                  ))}
+                </Stack>
+              )}
+              {(exceptionsData?.total ?? 0) > EXCEPTIONS_PAGE_SIZE && (
+                <Group justify="space-between" mt={4}>
+                  <Button
+                    variant="default"
+                    size="xs"
+                    disabled={exceptionsPage === 0}
+                    onClick={() => setExceptionsPage(p => p - 1)}
+                  >
+                    {t('common.previous')}
+                  </Button>
+                  <Text size="sm" c="dimmed">
+                    {t('common.page')} {exceptionsPage + 1} {t('common.of')} {exceptionsPages}
+                  </Text>
+                  <Button
+                    variant="default"
+                    size="xs"
+                    disabled={exceptionsPage >= exceptionsPages - 1}
+                    onClick={() => setExceptionsPage(p => p + 1)}
+                  >
+                    {t('common.next')}
+                  </Button>
+                </Group>
+              )}
             </Box>
           </Stack>
         </Card>

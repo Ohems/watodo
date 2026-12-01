@@ -308,6 +308,8 @@ export interface EventSeriesTable {
   rrule: string | null;
   timezone: Generated<string>;
   is_visible: Generated<boolean>;
+  /** The series this one was split from ("this and all following"), if any. */
+  split_from_series_id: number | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

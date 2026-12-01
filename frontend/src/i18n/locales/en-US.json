@@ -301,8 +301,20 @@
     "editFollowingTitle": "Edit this and all following occurrences",
     "splitWarning": "This starts a new, independent series at this occurrence with your changes. The original series ends just before this occurrence, and all cancellations and reschedules from this occurrence onwards are reset. Later edits to the original series will not affect the new series.",
     "cancelOccurrence": "Cancel this occurrence",
+    "cancelOccurrenceTitle": "Cancel occurrence",
+    "cancelOccurrenceConfirm": "Mark this occurrence as cancelled? Participants and managers will be notified.",
+    "cancelFollowing": "Cancel this and all following",
+    "cancelFollowingTitle": "Cancel this and all following occurrences",
+    "cancelFollowingConfirm": "This occurrence and all following occurrences will be cancelled, and the series will end just before this occurrence. Participants and managers will be notified.",
+    "rescheduleFollowing": "Reschedule this and all following",
+    "rescheduleOccurrenceTitle": "Reschedule occurrence",
+    "newStart": "New start",
+    "newEnd": "New end",
     "restoreOccurrence": "Restore occurrence",
     "rescheduleOccurrence": "Reschedule",
+    "continuationOf": "Continuation of {{title}}",
+    "exceptions": "Cancelled / rescheduled occurrences",
+    "noExceptions": "No cancelled or rescheduled occurrences",
     "rescheduleTo": "Reschedule to",
     "critical": "Critical",
     "optional": "Optional",
@@ -380,7 +392,10 @@
     "assignedTeams": "Assigned teams",
     "noLocation": "No location",
     "noTeams": "No teams assigned",
-    "backToList": "Back to events"
+    "backToList": "Back to events",
+    "rescheduledTo": "to {{start}}",
+    "endDate": "End date",
+    "neverEnds": "Never"
   },
   "staffing": {
     "title": "Staffing",
@@ -473,7 +488,9 @@
         "newEventComment": "New event comment",
         "roleAssigned": "Role assigned",
         "eventCancelled": "Event cancelled",
+        "eventCancelledFollowing": "Event and all following cancelled",
         "eventRescheduled": "Event rescheduled",
+        "eventSplit": "Event series changed",
         "unfilledCriticalSlot": "Unfilled critical role alert",
         "assignmentRemovedDueToAbsence": "Assignment removed due to absence"
       }

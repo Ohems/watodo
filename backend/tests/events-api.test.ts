@@ -332,7 +332,7 @@ const exceptionsOf = async (seed: Seed, seriesId: number): Promise<ExceptionResp
     headers: auth(seed.readerToken),
   });
   expect(response.statusCode).toBe(200);
-  return response.json() as ExceptionResponse[];
+  return (response.json() as { items: ExceptionResponse[] }).items;
 };
 
 /** Connects a team to the series and makes leaderId/managerId its managers. */
@@ -1562,6 +1562,155 @@ describe('Events API', () => {
         });
         expect(notifications[0].organization_id).toBe(seed.organizationId);
       }
+    });
+
+    it('cancels this and all following occurrences when following is true', async () => {
+      const seed = await createEventsFixture();
+      const series = await createSeries(seed, splitWeeklyPayload);
+      const slot = await createWorkRole(seed, series.id, { title: 'Setup crew' });
+      await assignToWorkRole(seed, series.id, slot.id, seed.memberUserId);
+      await seedTeamWithManagers(seed, series.id, seed.adminUserId, seed.readerUserId);
+
+      // An exception before the cancel-following point survives; a later one is reset.
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/event-series/${series.id}/occurrences/${encodeURIComponent('2026-10-28T10:00:00.000Z')}/cancel`,
+        headers: auth(seed.adminToken),
+        payload: {},
+      });
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/event-series/${series.id}/occurrences/${encodeURIComponent('2026-11-11T10:00:00.000Z')}/cancel`,
+        headers: auth(seed.adminToken),
+        payload: {},
+      });
+
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/v1/event-series/${series.id}/occurrences/${encodeURIComponent('2026-11-04T10:00:00.000Z')}/cancel`,
+        headers: auth(seed.adminToken),
+        payload: { following: true },
+      });
+      expect(response.statusCode).toBe(200);
+      const body = response.json() as ExceptionResponse;
+      expect(body.isCancelled).toBe(true);
+      expect(body.occurrenceStart).toBe('2026-11-04T10:00:00.000Z');
+
+      // The original series is truncated just before the cancelled occurrence.
+      const original = await app.inject({
+        method: 'GET',
+        url: `/api/v1/event-series/${series.id}`,
+        headers: auth(seed.adminToken),
+      });
+      expect((original.json() as EventSeriesResponse).rrule).toBe(
+        'RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261104T095959Z',
+      );
+
+      // No occurrences from the cancelled one onwards are expanded anymore
+      // (the 2026-10-28 one is hidden because it is cancelled).
+      const occurrences = await occurrencesOf(
+        seed,
+        series.id,
+        '2026-10-26T00:00:00.000Z',
+        '2026-12-01T00:00:00.000Z',
+      );
+      expect(occurrences.map(o => o.occurrenceStart)).toEqual([
+        '2026-10-26T10:00:00.000Z',
+        '2026-11-02T10:00:00.000Z',
+      ]);
+
+      // Exceptions: the one before the point survives, the cancelled point
+      // itself is marked cancelled, the later one was reset.
+      const exceptions = await exceptionsOf(seed, series.id);
+      expect(exceptions.map(e => e.occurrenceStart)).toEqual([
+        '2026-10-28T10:00:00.000Z',
+        '2026-11-04T10:00:00.000Z',
+      ]);
+      expect(exceptions[1].isCancelled).toBe(true);
+
+      // Participants and managers are notified with the "all following" message.
+      for (const userId of [seed.memberUserId, seed.readerUserId]) {
+        const notifications = (await notificationsFor(userId)).filter(
+          n => n.message_key === 'eventCancelledFollowing',
+        );
+        expect(notifications).toHaveLength(1);
+        expect(notifications[0].params).toEqual({
+          eventTitle: 'Weekly sync',
+          start: '2026-11-04T10:00:00.000Z',
+        });
+      }
+    });
+
+    it('treats a missing body like a single-occurrence cancel', async () => {
+      const seed = await createEventsFixture();
+      const series = await createSeries(seed, splitWeeklyPayload);
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/v1/event-series/${series.id}/occurrences/${encodeURIComponent('2026-10-28T10:00:00.000Z')}/cancel`,
+        headers: auth(seed.adminToken),
+      });
+      expect(response.statusCode).toBe(200);
+      const original = await app.inject({
+        method: 'GET',
+        url: `/api/v1/event-series/${series.id}`,
+        headers: auth(seed.adminToken),
+      });
+      // The series is not truncated.
+      expect((original.json() as EventSeriesResponse).rrule).toBe('RRULE:FREQ=WEEKLY;BYDAY=MO,WE');
+    });
+  });
+
+  describe('GET /api/v1/event-series/:seriesId/exceptions', () => {
+    it('lists exceptions paginated, ordered by occurrence start', async () => {
+      const seed = await createEventsFixture();
+      const series = await createSeries(seed, {
+        title: 'Daily',
+        start: '2026-11-01T10:00:00.000Z',
+        durationMinutes: 30,
+        timezone: 'UTC',
+        recurrence: { freq: 'DAILY' },
+      });
+      // Cancel five occurrences.
+      for (const day of [2, 4, 6, 8, 10]) {
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/event-series/${series.id}/occurrences/${encodeURIComponent(`2026-11-${String(day).padStart(2, '0')}T10:00:00.000Z`)}/cancel`,
+          headers: auth(seed.adminToken),
+          payload: {},
+        });
+      }
+
+      const page0 = await app.inject({
+        method: 'GET',
+        url: `/api/v1/event-series/${series.id}/exceptions?page=0&limit=2`,
+        headers: auth(seed.readerToken),
+      });
+      expect(page0.statusCode).toBe(200);
+      const body0 = page0.json() as {
+        items: ExceptionResponse[];
+        total: number;
+        page: number;
+        limit: number;
+      };
+      expect(body0.total).toBe(5);
+      expect(body0.page).toBe(0);
+      expect(body0.limit).toBe(2);
+      expect(body0.items.map(e => e.occurrenceStart)).toEqual([
+        '2026-11-02T10:00:00.000Z',
+        '2026-11-04T10:00:00.000Z',
+      ]);
+
+      const page2 = await app.inject({
+        method: 'GET',
+        url: `/api/v1/event-series/${series.id}/exceptions?page=2&limit=2`,
+        headers: auth(seed.readerToken),
+      });
+      const body2 = page2.json() as { items: ExceptionResponse[]; total: number };
+      expect(body2.total).toBe(5);
+      expect(body2.items.map(e => e.occurrenceStart)).toEqual(['2026-11-10T10:00:00.000Z']);
+
+      // Without page/limit the default page size returns everything.
+      expect((await exceptionsOf(seed, series.id)).length).toBe(5);
     });
   });
 
@@ -4045,6 +4194,106 @@ describe('Events API', () => {
         seed.memberToken,
       );
       expect(response.statusCode).toBe(403);
+    });
+
+    it('links the new series to the original and copies the parent template', async () => {
+      const seed = await createEventsFixture();
+      const weekly = await createSeries(seed, splitWeeklyPayload);
+      const slot = await createWorkRole(seed, weekly.id, {
+        title: 'Setup crew',
+        isCritical: true,
+      });
+      await assignToWorkRole(seed, weekly.id, slot.id, seed.memberUserId);
+      await createComment(seed, weekly.id, { body: 'Bring chairs' });
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/event-series/${weekly.id}/info-slots`,
+        headers: auth(seed.adminToken),
+        payload: { title: 'Parking', value: 'Lot B' },
+      });
+      await seedTeamWithManagers(seed, weekly.id, seed.adminUserId, seed.readerUserId);
+
+      const response = await split(seed, weekly.id, '2026-11-04T10:00:00.000Z', {
+        title: 'Weekly sync (evening)',
+      });
+      expect(response.statusCode).toBe(200);
+      const newId = (response.json() as EventSeriesResponse).id;
+
+      // The new series points back to the original.
+      const detail = await app.inject({
+        method: 'GET',
+        url: `/api/v1/event-series/${newId}`,
+        headers: auth(seed.readerToken),
+      });
+      expect(
+        (detail.json() as EventSeriesResponse & { splitFromSeriesId: number | null })
+          .splitFromSeriesId,
+      ).toBe(weekly.id);
+
+      // Parent work role slot copied with its assignment.
+      const newSlots = await db
+        .selectFrom('event_work_roles')
+        .selectAll()
+        .where('event_series_id', '=', newId)
+        .where('event_occurrence_id', 'is', null)
+        .execute();
+      expect(newSlots).toHaveLength(1);
+      expect(newSlots[0].title).toBe('Setup crew');
+      expect(newSlots[0].is_critical).toBe(true);
+      const newAssignments = await db
+        .selectFrom('event_work_role_assignments')
+        .selectAll()
+        .where('event_work_role_id', '=', newSlots[0].id)
+        .execute();
+      expect(newAssignments.map(a => a.user_id)).toEqual([seed.memberUserId]);
+
+      // Info slot, team link and series comment copied.
+      const infoSlots = await db
+        .selectFrom('event_info_slots')
+        .selectAll()
+        .where('event_series_id', '=', newId)
+        .where('event_occurrence_id', 'is', null)
+        .execute();
+      expect(infoSlots.map(s => [s.title, s.value])).toEqual([['Parking', 'Lot B']]);
+      const teamLinks = await db
+        .selectFrom('event_series_teams')
+        .selectAll()
+        .where('event_series_id', '=', newId)
+        .execute();
+      expect(teamLinks).toHaveLength(1);
+      const comments = await db
+        .selectFrom('event_comments')
+        .selectAll()
+        .where('event_series_id', '=', newId)
+        .where('event_occurrence_id', 'is', null)
+        .execute();
+      expect(comments.map(c => c.body)).toEqual(['Bring chairs']);
+
+      // The management list shows the continuation badge data.
+      const management = await app.inject({
+        method: 'GET',
+        url: `/api/v1/event-series/management?organizationId=${seed.organizationId}`,
+        headers: auth(seed.adminToken),
+      });
+      const items = (
+        management.json() as { items: (ManagementItem & { splitFromTitle: string | null })[] }
+      ).items;
+      const newItem = items.find(i => i.id === newId);
+      expect(newItem?.splitFromTitle).toBe('Weekly sync');
+      const originalItem = items.find(i => i.id === weekly.id);
+      expect(originalItem?.splitFromTitle).toBeNull();
+
+      // Participants and managers are notified about the split.
+      for (const userId of [seed.memberUserId, seed.readerUserId]) {
+        const notifications = (await notificationsFor(userId)).filter(
+          n => n.message_key === 'eventSplit',
+        );
+        expect(notifications).toHaveLength(1);
+        expect(notifications[0].params).toEqual({
+          eventTitle: 'Weekly sync (evening)',
+          start: '2026-11-04T10:00:00.000Z',
+        });
+      }
     });
   });
 });

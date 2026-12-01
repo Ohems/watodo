@@ -99,7 +99,9 @@ function EventSeriesDialog({
       setTitle(series.title);
       setDescription(series.description ?? '');
       setCalendarId(series.calendarId);
-      setStart(toLocalInputValue(series.start));
+      // In split mode ("this and all following") the new series starts at the
+      // selected occurrence, not at the original series' start.
+      setStart(toLocalInputValue(splitOccurrenceStart ?? series.start));
       setDurationMinutes(String(series.durationMinutes));
       setIsAllDay(series.isAllDay);
       setIsVisible(series.isVisible);
@@ -129,7 +131,7 @@ function EventSeriesDialog({
       setUntil('');
       setCount('');
     }
-  }, [open, series]);
+  }, [open, series, splitOccurrenceStart]);
 
   // In create mode, default to the first calendar once the calendars have
   // loaded. This must not reset the rest of the form (e.g. a typed title).

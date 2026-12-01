@@ -177,19 +177,22 @@ export const eventsApi = api.injectEndpoints({
         ...(result ? [seriesDetailTag(result.series.id)] : []),
       ],
     }),
-    cancelOccurrence: build.mutation<EventException, { seriesId: number; occurrenceStart: string }>(
-      {
-        query: ({ seriesId, occurrenceStart }) => ({
-          url: `${occurrencePath(seriesId, occurrenceStart)}/cancel`,
-          method: 'POST',
-          body: {},
-        }),
-        invalidatesTags: (_result, _error, { seriesId, occurrenceStart }) => [
-          occurrenceDetailTag(seriesId, occurrenceStart),
-          'Occurrences',
-        ],
-      },
-    ),
+    cancelOccurrence: build.mutation<
+      EventException,
+      { seriesId: number; occurrenceStart: string; following?: boolean }
+    >({
+      query: ({ seriesId, occurrenceStart, following }) => ({
+        url: `${occurrencePath(seriesId, occurrenceStart)}/cancel`,
+        method: 'POST',
+        body: { following: following === true ? true : undefined },
+      }),
+      invalidatesTags: (_result, _error, { seriesId, occurrenceStart }) => [
+        occurrenceDetailTag(seriesId, occurrenceStart),
+        seriesDetailTag(seriesId),
+        { type: 'EventSeries' as const, id: seriesId },
+        'Occurrences',
+      ],
+    }),
     rescheduleOccurrence: build.mutation<
       EventException,
       { seriesId: number; occurrenceStart: string; data: { start: string; end?: string } }
@@ -201,6 +204,8 @@ export const eventsApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, { seriesId, occurrenceStart }) => [
         occurrenceDetailTag(seriesId, occurrenceStart),
+        seriesDetailTag(seriesId),
+        { type: 'EventSeries' as const, id: seriesId },
         'Occurrences',
       ],
     }),
@@ -211,6 +216,8 @@ export const eventsApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, { seriesId, occurrenceStart }) => [
         occurrenceDetailTag(seriesId, occurrenceStart),
+        seriesDetailTag(seriesId),
+        { type: 'EventSeries' as const, id: seriesId },
         'Occurrences',
       ],
     }),
@@ -230,9 +237,13 @@ export const eventsApi = api.injectEndpoints({
         'EventSeriesManagement',
       ],
     }),
-    listExceptions: build.query<EventException[], number>({
-      query: seriesId => `/api/v1/event-series/${seriesId}/exceptions`,
-      providesTags: (_result, _error, seriesId) => [{ type: 'EventSeries', id: seriesId }],
+    listExceptions: build.query<
+      Paginated<EventException>,
+      { seriesId: number; query: { page: number; limit: number } }
+    >({
+      query: ({ seriesId, query }) =>
+        withQuery(`/api/v1/event-series/${seriesId}/exceptions`, query),
+      providesTags: (_result, _error, { seriesId }) => [{ type: 'EventSeries', id: seriesId }],
     }),
 
     // --- Event work role slots ---

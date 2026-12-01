@@ -4,6 +4,7 @@ import { getAuth } from '../middleware/auth.js';
 import {
   assignmentCandidatesQuerySchema,
   bulkAssignmentSchema,
+  cancelOccurrenceSchema,
   eventCommentPushSchema,
   eventCommentsQuerySchema,
   eventCommentUpdateSchema,
@@ -18,6 +19,7 @@ import {
   eventWorkRolePushSchema,
   eventWorkRolesQuerySchema,
   eventWorkRoleUpdateSchema,
+  exceptionsQuerySchema,
   occurrenceRangeQuerySchema,
   occurrenceStartSchema,
   organizationUserParamsSchema,
@@ -256,9 +258,11 @@ export async function cancelOccurrenceHandler(
   request: FastifyRequest<OccurrenceParams>,
   reply: FastifyReply,
 ): Promise<void> {
+  const data = cancelOccurrenceSchema.parse(request.body ?? {});
   const exception = await cancelOccurrence(
     parseId(request.params.seriesId, 'seriesId'),
     parseOccurrenceStart(request.params.occurrenceStart),
+    data,
   );
   return reply.status(200).send(exception);
 }
@@ -309,8 +313,9 @@ export async function listExceptionsHandler(
   request: FastifyRequest<SeriesParams>,
   reply: FastifyReply,
 ): Promise<void> {
-  const exceptions = await listExceptions(parseId(request.params.seriesId, 'seriesId'));
-  return reply.status(200).send(exceptions);
+  const query = exceptionsQuerySchema.parse(request.query);
+  const result = await listExceptions(parseId(request.params.seriesId, 'seriesId'), query);
+  return reply.status(200).send(result);
 }
 
 export async function listEventWorkRolesHandler(

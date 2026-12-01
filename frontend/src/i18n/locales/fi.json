@@ -301,8 +301,20 @@
     "editFollowingTitle": "Muokkaa tätä ja kaikkia seuraavia tapahtumakertoja",
     "splitWarning": "Tämä aloittaa uuden, itsenäisen sarjan tästä tapahtumakerrassa tekemilläsi muutoksilla. Alkuperäinen sarja päättyy juuri ennen tätä tapahtumakertaa, ja kaikki peruuttamiset ja siirrot tästä eteenpäin nollautuvat. Alkuperäisen sarjan myöhemmät muutokset eivät vaikuta uuteen sarjaan.",
     "cancelOccurrence": "Peru tämä tapahtumakerta",
+    "cancelOccurrenceTitle": "Peru tapahtumakerta",
+    "cancelOccurrenceConfirm": "Merkitäänkö tämä tapahtumakerta perutuksi? Osallistujille ja vetäjille ilmoitetaan.",
+    "cancelFollowing": "Peru tämä ja kaikki seuraavat",
+    "cancelFollowingTitle": "Peru tämä ja kaikki seuraavat tapahtumakerrat",
+    "cancelFollowingConfirm": "Tämä ja kaikki seuraavat tapahtumakerrat perutaan, ja sarja päättyy juuri ennen tätä tapahtumakertaa. Osallistujille ja vetäjille ilmoitetaan.",
+    "rescheduleFollowing": "Siirrä tämä ja kaikki seuraavat",
+    "rescheduleOccurrenceTitle": "Siirrä tapahtumakerran ajankohta",
+    "newStart": "Uusi alkamisaika",
+    "newEnd": "Uusi päättymisaika",
     "restoreOccurrence": "Palauta tapahtumakerta",
     "rescheduleOccurrence": "Siirrä ajankohtaa",
+    "continuationOf": "Jatkoa tapahtumasarjalle {{title}}",
+    "exceptions": "Perutut / siirretyt tapahtumakerrat",
+    "noExceptions": "Ei peruttuja tai siirrettyjä tapahtumakertoja",
     "rescheduleTo": "Siirrä ajankohtaan",
     "critical": "Kriittinen",
     "optional": "Valinnainen",
@@ -380,7 +392,10 @@
     "assignedTeams": "Määritetyt tiimit",
     "noLocation": "Ei sijaintia",
     "noTeams": "Ei määritettyjä tiimejä",
-    "backToList": "Takaisin tapahtumiin"
+    "backToList": "Takaisin tapahtumiin",
+    "rescheduledTo": "aikaan {{start}}",
+    "endDate": "Loppupäivämäärä",
+    "neverEnds": "Ei koskaan"
   },
   "staffing": {
     "title": "Miehitys",
@@ -473,7 +488,9 @@
         "newEventComment": "Uusi tapahtumakommentti",
         "roleAssigned": "Rooli määrätty",
         "eventCancelled": "Tapahtuma peruttu",
+        "eventCancelledFollowing": "Tapahtuma ja kaikki seuraavat peruttu",
         "eventRescheduled": "Tapahtuma siirretty",
+        "eventSplit": "Tapahtumasarja muuttunut",
         "unfilledCriticalSlot": "Kriittinen rooli täyttämättä -hälytys",
         "assignmentRemovedDueToAbsence": "Määritys poistettu poissaolon vuoksi"
       }

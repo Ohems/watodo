@@ -98,7 +98,16 @@ function EventManagementPage() {
     {
       key: 'title',
       label: t('events.seriesTitle'),
-      render: item => <span style={{ fontWeight: 500 }}>{item.title}</span>,
+      render: item => (
+        <span style={{ fontWeight: 500 }}>
+          {item.title}
+          {item.splitFromTitle && (
+            <Badge size="sm" variant="light" color="grape" ml={6}>
+              {t('events.continuationOf', { title: item.splitFromTitle })}
+            </Badge>
+          )}
+        </span>
+      ),
     },
     {
       key: 'description',

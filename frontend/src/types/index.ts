@@ -183,6 +183,8 @@ export interface EventSeries {
   isVisible: boolean;
   rrule: string | null;
   recurrence: RecurrenceInput | null;
+  /** The series this one was split from ("this and all following"), if any. */
+  splitFromSeriesId: number | null;
   createdAt: string;
   updatedAt: string;
   /** Booking conflicts detected by the write that returned this series. */
@@ -792,6 +794,8 @@ export interface EventSeriesManagement extends EventSeries {
   siteName: string | null;
   roomName: string | null;
   teams: EventSeriesTeam[];
+  /** Title of the series this one was split from, for the continuation badge. */
+  splitFromTitle: string | null;
 }
 
 export interface EventSeriesConfigUpdate {

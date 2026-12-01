@@ -103,6 +103,18 @@ export const userEventAssignmentsQuerySchema = z.object({
 
 export type UserEventAssignmentsQuery = z.infer<typeof userEventAssignmentsQuerySchema>;
 
+export const cancelOccurrenceSchema = z.object({
+  /** When true, the occurrence and all following occurrences are cancelled (the series is truncated before it). */
+  following: z.boolean().optional(),
+});
+
+export const exceptionsQuerySchema = z.object({
+  page: z.coerce.number().int().min(0).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+export type ExceptionsQuery = z.infer<typeof exceptionsQuerySchema>;
+
 export const rescheduleOccurrenceSchema = z.object({
   start: z.iso.datetime(),
   end: z.iso.datetime().optional(),
@@ -233,6 +245,7 @@ export type RecurrenceInput = z.infer<typeof recurrenceSchema>;
 export type EventSeriesPush = z.infer<typeof eventSeriesPushSchema>;
 export type EventSeriesUpdate = z.infer<typeof eventSeriesUpdateSchema>;
 export type OccurrenceRangeQuery = z.infer<typeof occurrenceRangeQuerySchema>;
+export type CancelOccurrenceInput = z.infer<typeof cancelOccurrenceSchema>;
 export type RescheduleOccurrenceInput = z.infer<typeof rescheduleOccurrenceSchema>;
 export type EventWorkRolePush = z.infer<typeof eventWorkRolePushSchema>;
 export type EventWorkRoleUpdate = z.infer<typeof eventWorkRoleUpdateSchema>;

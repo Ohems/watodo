@@ -22,12 +22,14 @@ export const notificationMessageParamsSchemas = {
   newEventComment: z.object({ eventTitle: z.string(), start: z.string().optional() }),
   roleAssigned: z.object({ roleName: z.string() }),
   eventCancelled: z.object({ eventTitle: z.string(), start: z.string() }),
+  eventCancelledFollowing: z.object({ eventTitle: z.string(), start: z.string() }),
   eventRescheduled: z.object({
     eventTitle: z.string(),
     start: z.string(),
     newStart: z.string(),
     newEnd: z.string(),
   }),
+  eventSplit: z.object({ eventTitle: z.string(), start: z.string() }),
   /** Coordinator alert: critical slots of an upcoming occurrence still unfilled. */
   unfilledCriticalSlot: z.object({
     eventTitle: z.string(),
@@ -66,7 +68,9 @@ export const notificationMessageKeyCategories: Record<
   newEventComment: 'general',
   roleAssigned: 'general',
   eventCancelled: 'general',
+  eventCancelledFollowing: 'general',
   eventRescheduled: 'general',
+  eventSplit: 'general',
   unfilledCriticalSlot: 'management',
   assignmentRemovedDueToAbsence: 'management',
 };

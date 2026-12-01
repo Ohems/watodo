@@ -763,4 +763,218 @@ test.describe('Event occurrence page', () => {
       expect(captured[0].body).toEqual({ body: 'Bring spare chairs.' });
     });
   });
+
+  test.describe('occurrence exceptions (cancel / reschedule / split)', () => {
+    const cancelledDetail = {
+      ...mockDetail,
+      occurrence: { ...mockDetail.occurrence, isCancelled: true, exceptionId: 41 },
+    };
+
+    async function setupCancelledOccurrence(
+      page: import('@playwright/test').Page,
+      user = adminUser(),
+    ): Promise<void> {
+      await mockCommonApis(page, user, [testOrg]);
+      await mockOrgApis(page, ORG_ID, { workRoles: [mockWorkRole] });
+      await page.route(
+        url => url.pathname === '/api/v1/event-occurrences/9' && url.search === '',
+        route => route.fulfill({ json: cancelledDetail }),
+      );
+      await gotoApp(page, '/events/occurrences/9');
+      await waitForAppReady(page);
+    }
+
+    async function mockCalendars(page: import('@playwright/test').Page): Promise<void> {
+      await page.route(
+        url => url.pathname === '/api/v1/calendars' && url.searchParams.has('organizationId'),
+        route =>
+          route.fulfill({
+            json: [
+              {
+                id: 'cal-1',
+                name: 'Main Calendar',
+                organizationId: ORG_ID,
+                createdAt: '2025-01-01T00:00:00.000Z',
+                updatedAt: '2025-01-01T00:00:00.000Z',
+              },
+            ],
+          }),
+      );
+    }
+
+    test('shows the cancelled alert and the restore action for a writer', async ({ page }) => {
+      await setupCancelledOccurrence(page, adminUser());
+
+      await expect(page.getByText('This occurrence is cancelled.')).toBeVisible();
+      await page.getByRole('button', { name: 'Occurrence actions' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Restore occurrence' })).toBeVisible();
+    });
+
+    test('regular user sees the cancelled alert but no actions menu', async ({ page }) => {
+      await setupCancelledOccurrence(page, regularUser());
+
+      await expect(page.getByText('This occurrence is cancelled.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Occurrence actions' })).toHaveCount(0);
+    });
+
+    test('cancel this occurrence POSTs an empty body to the cancel endpoint', async ({ page }) => {
+      await setupOccurrencePage(page, adminUser());
+      const captured = await interceptMutation(
+        page,
+        '**/api/v1/event-series/1/occurrences/*/cancel',
+        'POST',
+        {
+          id: 41,
+          seriesId: 1,
+          occurrenceStart: '2025-07-15T10:00:00.000Z',
+          isCancelled: true,
+          overrideStart: null,
+          overrideEnd: null,
+          createdAt: '2025-01-02T00:00:00.000Z',
+          updatedAt: '2025-01-02T00:00:00.000Z',
+        },
+      );
+
+      await page.getByRole('button', { name: 'Occurrence actions' }).click();
+      await page.getByRole('menuitem', { name: 'Cancel this occurrence' }).click();
+      // The confirmation modal's confirm button has the same label but is a button.
+      await page.getByRole('button', { name: 'Cancel this occurrence' }).click();
+
+      await expect.poll(() => captured.length, { message: 'POST cancel was called' }).toBe(1);
+      expect(captured[0].method).toBe('POST');
+      expect(captured[0].body).toEqual({});
+    });
+
+    test('cancel this and all following POSTs following: true to the cancel endpoint', async ({
+      page,
+    }) => {
+      await setupOccurrencePage(page, adminUser());
+      const captured = await interceptMutation(
+        page,
+        '**/api/v1/event-series/1/occurrences/*/cancel',
+        'POST',
+        {
+          id: 41,
+          seriesId: 1,
+          occurrenceStart: '2025-07-15T10:00:00.000Z',
+          isCancelled: true,
+          overrideStart: null,
+          overrideEnd: null,
+          createdAt: '2025-01-02T00:00:00.000Z',
+          updatedAt: '2025-01-02T00:00:00.000Z',
+        },
+      );
+
+      await page.getByRole('button', { name: 'Occurrence actions' }).click();
+      await page.getByRole('menuitem', { name: 'Cancel this and all following' }).click();
+      await page.getByRole('button', { name: 'Cancel this occurrence' }).click();
+
+      await expect.poll(() => captured.length, { message: 'POST cancel was called' }).toBe(1);
+      expect(captured[0].body).toEqual({ following: true });
+    });
+
+    test('reschedule this occurrence POSTs the new times to the reschedule endpoint', async ({
+      page,
+    }) => {
+      await setupOccurrencePage(page, adminUser());
+      const captured = await interceptMutation(
+        page,
+        '**/api/v1/event-series/1/occurrences/*/reschedule',
+        'POST',
+        {
+          id: 42,
+          seriesId: 1,
+          occurrenceStart: '2025-07-15T10:00:00.000Z',
+          isCancelled: false,
+          overrideStart: '2025-07-16T12:00:00.000Z',
+          overrideEnd: '2025-07-16T20:00:00.000Z',
+          createdAt: '2025-01-02T00:00:00.000Z',
+          updatedAt: '2025-01-02T00:00:00.000Z',
+        },
+      );
+
+      await page.getByRole('button', { name: 'Occurrence actions' }).click();
+      await page.getByRole('menuitem', { name: 'Reschedule', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Reschedule occurrence' });
+      await expect(dialog).toBeVisible();
+      // The fields are prefilled with the occurrence's current times.
+      await expect(dialog.getByLabel('New start')).toHaveText(/2025-07-15/);
+      await dialog.getByRole('button', { name: 'Reschedule', exact: true }).click();
+
+      await expect.poll(() => captured.length, { message: 'POST reschedule was called' }).toBe(1);
+      // The prefilled local input values round-trip to the original ISO times.
+      expect(captured[0].body).toEqual({
+        start: '2025-07-15T10:00:00.000Z',
+        end: '2025-07-15T18:00:00.000Z',
+      });
+    });
+
+    test('restore occurrence DELETEs the exception', async ({ page }) => {
+      await setupCancelledOccurrence(page, adminUser());
+      const captured = await interceptMutation(
+        page,
+        '**/api/v1/event-series/1/occurrences/*/exception',
+        'DELETE',
+        { success: true },
+      );
+
+      await page.getByRole('button', { name: 'Occurrence actions' }).click();
+      await page.getByRole('menuitem', { name: 'Restore occurrence' }).click();
+
+      await expect.poll(() => captured.length, { message: 'DELETE exception was called' }).toBe(1);
+      expect(captured[0].method).toBe('DELETE');
+    });
+
+    test('reschedule this and all following opens the split dialog and POSTs to the split endpoint', async ({
+      page,
+    }) => {
+      await setupOccurrencePage(page, adminUser());
+      await mockCalendars(page);
+      const captured = await interceptMutation(
+        page,
+        '**/api/v1/event-series/1/occurrences/*/split',
+        'POST',
+        {
+          id: 2,
+          title: 'Summer Festival',
+          description: 'Annual summer event',
+          calendarId: 'cal-1',
+          siteId: null,
+          roomId: null,
+          reserveWholeSite: false,
+          start: '2025-07-15T10:00:00.000Z',
+          durationMinutes: 480,
+          isAllDay: false,
+          timezone: 'UTC',
+          isVisible: true,
+          rrule: null,
+          recurrence: null,
+          splitFromSeriesId: 1,
+          createdAt: '2025-01-02T00:00:00.000Z',
+          updatedAt: '2025-01-02T00:00:00.000Z',
+        },
+      );
+
+      await page.getByRole('button', { name: 'Occurrence actions' }).click();
+      await page.getByRole('menuitem', { name: 'Reschedule this and all following' }).click();
+
+      const dialog = page.getByRole('dialog', {
+        name: 'Edit this and all following occurrences',
+      });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(/new, independent series/)).toBeVisible();
+      // The start field defaults to the selected occurrence's date
+      // (2025-07-15T10:00:00.000Z shown in the browser's local timezone).
+      await expect(dialog.getByLabel('Start')).toHaveText(/2025-07-15/);
+      await dialog.getByRole('button', { name: 'Save' }).click();
+
+      await expect.poll(() => captured.length, { message: 'POST split was called' }).toBe(1);
+      expect(captured[0].body).toMatchObject({
+        title: 'Summer Festival',
+        calendarId: 'cal-1',
+        start: '2025-07-15T10:00:00.000Z',
+      });
+      await expect(page).toHaveURL('/events/management');
+    });
+  });
 });

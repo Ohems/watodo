@@ -61,7 +61,7 @@ describe('seed-data script', () => {
       calendars: 4,
       event_types: 8,
       event_type_roles: 4,
-      event_series: 17,
+      event_series: 18,
       event_series_teams: 8,
       event_occurrences: 6,
       event_work_roles: 40,
@@ -125,6 +125,24 @@ describe('seed-data script', () => {
       .where(eb => eb.or([eb('is_cancelled', '=', true), eb('override_start', 'is not', null)]))
       .execute();
     expect(flagged.length).toBeGreaterThan(0);
+  });
+
+  it('seeds a split continuation series linked to its original', async () => {
+    await db.transaction().execute(seedTestData);
+
+    const split = await db
+      .selectFrom('event_series')
+      .select(['id', 'title', 'split_from_series_id'])
+      .where('split_from_series_id', 'is not', null)
+      .execute();
+    expect(split).toHaveLength(1);
+    expect(split[0].title).toBe('Monthly Board Meeting (evening)');
+    const original = await db
+      .selectFrom('event_series')
+      .select('title')
+      .where('id', '=', split[0].split_from_series_id as number)
+      .executeTakeFirstOrThrow();
+    expect(original.title).toBe('Monthly Board Meeting');
   });
 
   it('seeds teams with leaders, work role and event series assignments', async () => {

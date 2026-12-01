@@ -32,9 +32,17 @@ const fi: LocaleBundle = {
       title: 'Tapahtuma peruttu',
       body: '{{eventTitle}} ({{start}}) on peruttu.',
     },
+    eventCancelledFollowing: {
+      title: 'Tapahtuma peruttu',
+      body: '{{eventTitle}}: tapahtuma {{start}} ja kaikki seuraavat tapahtumat on peruttu.',
+    },
     eventRescheduled: {
       title: 'Tapahtuma siirretty',
       body: '{{eventTitle}} ({{start}}) on siirretty aikaan {{newStart}} - {{newEnd}}.',
+    },
+    eventSplit: {
+      title: 'Tapahtumasarja muuttunut',
+      body: '{{eventTitle}}: ajankohdasta {{start}} alkaen tapahtuma jatkuu uutena sarjana.',
     },
     unfilledCriticalSlot: {
       title: 'Kriittinen rooli täyttämättä',

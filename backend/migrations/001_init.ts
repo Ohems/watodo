@@ -519,6 +519,13 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
     rrule: { type: 'text' },
     timezone: { type: 'text', notNull: true, default: 'UTC' },
     is_visible: { type: 'boolean', notNull: true, default: true },
+    // Links a series created by "edit/reschedule this and all following"
+    // (split) to the original series it continues. NULL for original series.
+    split_from_series_id: {
+      type: 'integer',
+      references: 'event_series',
+      onDelete: 'SET NULL',
+    },
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
     updated_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
@@ -531,6 +538,7 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
   pgm.createIndex('event_series', 'start');
   pgm.createIndex('event_series', 'site_id');
   pgm.createIndex('event_series', 'room_id');
+  pgm.createIndex('event_series', 'split_from_series_id');
 
   // Event series to teams (many-to-many: teams assigned to an event series)
   pgm.createTable('event_series_teams', {

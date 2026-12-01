@@ -2051,6 +2051,24 @@ export async function seedTestData(tx: Tx): Promise<void> {
   );
   await assignUser(tx, moderatorSlot.id, realUser.id);
 
+  // A series split off the board meeting ("this and all following"): the
+  // continuation carries the split_from_series_id link shown as a badge in
+  // the management list.
+  const boardMeetingEveningStart = at('Europe/Helsinki', nextYear, nextMonth, 15, 19, 0);
+  await createSeries(tx, {
+    title: 'Monthly Board Meeting (evening)',
+    description: 'Evening continuation of the monthly board meeting series.',
+    calendar_id: mainCalendar.id,
+    start: boardMeetingEveningStart,
+    duration_minutes: 120,
+    rrule: buildRruleString(
+      { start: boardMeetingEveningStart, timezone: 'Europe/Helsinki' },
+      { freq: 'MONTHLY' },
+    ),
+    timezone: 'Europe/Helsinki',
+    split_from_series_id: boardMeeting.id,
+  });
+
   // Set site/room assignments and assign teams to event series for the
   // second org.
   // beachCleanup: Riverside Beach (whole site)

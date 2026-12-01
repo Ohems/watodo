@@ -32,9 +32,17 @@ const enUS: LocaleBundle = {
       title: 'Event cancelled',
       body: '{{eventTitle}} on {{start}} has been cancelled.',
     },
+    eventCancelledFollowing: {
+      title: 'Event cancelled',
+      body: '{{eventTitle}}: the occurrence on {{start}} and all following occurrences have been cancelled.',
+    },
     eventRescheduled: {
       title: 'Event rescheduled',
       body: '{{eventTitle}} ({{start}}) has been rescheduled to {{newStart}} - {{newEnd}}.',
+    },
+    eventSplit: {
+      title: 'Event series changed',
+      body: '{{eventTitle}}: from {{start}} onwards the event continues as a new series.',
     },
     unfilledCriticalSlot: {
       title: 'Critical role still unfilled',
