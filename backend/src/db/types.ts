@@ -30,6 +30,8 @@ export interface Users {
   date_format: Generated<DateFormat>;
   /** Time format used when displaying times ('24h' or '12h'). */
   time_format: Generated<TimeFormat>;
+  /** Personal iCalendar feed token (NULL until first generated; rotatable). */
+  calendar_feed_token: Generated<string | null>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
@@ -288,6 +290,8 @@ export interface EventSeriesTable {
   rrule: string | null;
   timezone: Generated<string>;
   is_visible: Generated<boolean>;
+  /** Public series are exposed through the unauthenticated public calendar feed of their organization. */
+  is_public: Generated<boolean>;
   /** The series this one was split from ("this and all following"), if any. */
   split_from_series_id: number | null;
   created_at: Generated<Date>;

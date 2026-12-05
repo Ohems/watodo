@@ -80,6 +80,7 @@ export interface EventSeriesResponse {
   isAllDay: boolean;
   timezone: string;
   isVisible: boolean;
+  isPublic: boolean;
   rrule: string | null;
   recurrence: RecurrenceInput | null;
   /** The series this one was split from ("this and all following"), if any. */
@@ -272,6 +273,7 @@ function serializeSeries(series: EventSeries, conflicts?: BookingConflict[]): Ev
     isAllDay: series.is_all_day,
     timezone: series.timezone,
     isVisible: series.is_visible,
+    isPublic: series.is_public,
     rrule: series.rrule,
     recurrence: series.rrule ? recurrenceFromRruleString(series, series.rrule) : null,
     splitFromSeriesId: series.split_from_series_id ?? null,
@@ -958,6 +960,7 @@ export async function createEventSeries(data: EventSeriesPush): Promise<EventSer
       rrule,
       timezone,
       is_visible: data.isVisible ?? true,
+      is_public: data.isPublic ?? false,
       ...(booking.site_id !== undefined ? { site_id: booking.site_id } : {}),
       ...(booking.room_id !== undefined ? { room_id: booking.room_id } : {}),
       ...(booking.reserve_whole_site !== undefined
@@ -1045,6 +1048,7 @@ export async function updateEventSeries(
         rrule,
         timezone,
         ...(data.isVisible !== undefined ? { is_visible: data.isVisible } : {}),
+        ...(data.isPublic !== undefined ? { is_public: data.isPublic } : {}),
         ...booking,
         updated_at: new Date(),
       })
@@ -1149,6 +1153,7 @@ export async function splitEventSeries(
   const description = data.description !== undefined ? data.description : series.description;
   const isAllDay = data.isAllDay ?? series.is_all_day;
   const isVisible = data.isVisible ?? series.is_visible;
+  const isPublic = data.isPublic ?? series.is_public;
   const rrule = recurrence ? buildRruleString({ start, timezone }, recurrence) : null;
 
   // Whether the split occurrence is the first occurrence of the series.
@@ -1177,6 +1182,7 @@ export async function splitEventSeries(
           rrule,
           timezone,
           is_visible: isVisible,
+          is_public: isPublic,
           updated_at: new Date(),
         })
         .where('id', '=', seriesId)
@@ -1233,6 +1239,7 @@ export async function splitEventSeries(
         rrule,
         timezone,
         is_visible: isVisible,
+        is_public: isPublic,
         split_from_series_id: seriesId,
       })
       .returningAll()
@@ -1398,6 +1405,7 @@ export async function cloneEventSeries(
   const description = data.description !== undefined ? data.description : series.description;
   const isAllDay = data.isAllDay ?? series.is_all_day;
   const isVisible = data.isVisible ?? series.is_visible;
+  const isPublic = data.isPublic ?? series.is_public;
 
   // Booking fields given in the request are validated and applied; otherwise
   // the clone inherits the source series' booking unchanged.
@@ -1425,6 +1433,7 @@ export async function cloneEventSeries(
         rrule,
         timezone,
         is_visible: isVisible,
+        is_public: isPublic,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -1986,6 +1995,9 @@ export async function getOccurrences(
     .selectFrom('event_series')
     .selectAll('event_series')
     .where('is_visible', '=', true);
+  if (filter?.publicOnly) {
+    query = query.where('is_public', '=', true);
+  }
   if (calendarId) {
     query = query.where('calendar_id', '=', calendarId);
   }

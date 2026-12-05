@@ -159,6 +159,15 @@ function EventManagementPage() {
           <span style={{ color: 'var(--mantine-color-gray-5)' }}>{t('events.noTeams')}</span>
         ),
     },
+    {
+      key: 'public',
+      label: t('events.publicLabel'),
+      render: item => (
+        <Badge size="sm" variant="light" color={item.isPublic ? 'teal' : 'gray'}>
+          {item.isPublic ? t('events.publicLabel') : t('events.privateLabel')}
+        </Badge>
+      ),
+    },
   ];
 
   return (

@@ -323,6 +323,35 @@ function EventConfigPage() {
                 <Text style={{ whiteSpace: 'pre-wrap' }}>{series.description ?? '-'}</Text>
               )}
             </Box>
+
+            <Group gap="xl" wrap="wrap">
+              <Switch
+                label={t('events.visible')}
+                checked={series.isVisible}
+                disabled={!canWrite}
+                onChange={event =>
+                  runTemplateAction(() =>
+                    updateSeries({
+                      seriesId: series.id,
+                      data: { isVisible: event.currentTarget.checked },
+                    }).unwrap(),
+                  )
+                }
+              />
+              <Switch
+                label={t('events.public')}
+                checked={series.isPublic}
+                disabled={!canWrite}
+                onChange={event =>
+                  runTemplateAction(() =>
+                    updateSeries({
+                      seriesId: series.id,
+                      data: { isPublic: event.currentTarget.checked },
+                    }).unwrap(),
+                  )
+                }
+              />
+            </Group>
           </Stack>
         </Card>
 

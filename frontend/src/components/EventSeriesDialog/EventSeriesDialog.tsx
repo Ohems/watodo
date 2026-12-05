@@ -87,6 +87,7 @@ function EventSeriesDialog({
   const [durationMinutes, setDurationMinutes] = useState('60');
   const [isAllDay, setIsAllDay] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
+  const [isPublic, setIsPublic] = useState(false);
   const [timezone, setTimezone] = useState('');
 
   const [repeats, setRepeats] = useState(false);
@@ -116,6 +117,7 @@ function EventSeriesDialog({
       setDurationMinutes(String(source.durationMinutes));
       setIsAllDay(source.isAllDay);
       setIsVisible(source.isVisible);
+      setIsPublic(source.isPublic);
       setTimezone(source.timezone);
       const recurrence = source.recurrence;
       setRepeats(recurrence !== null);
@@ -133,6 +135,7 @@ function EventSeriesDialog({
       setDurationMinutes('60');
       setIsAllDay(false);
       setIsVisible(true);
+      setIsPublic(false);
       setTimezone('');
       setRepeats(false);
       setFreq('WEEKLY');
@@ -206,6 +209,7 @@ function EventSeriesDialog({
       durationMinutes: duration,
       isAllDay,
       isVisible,
+      isPublic,
       recurrence: buildRecurrence(),
     };
     if (timezone.trim()) payload.timezone = timezone.trim();
@@ -348,6 +352,11 @@ function EventSeriesDialog({
           checked={isVisible}
           onChange={event => setIsVisible(event.target.checked)}
           label={t('events.visible')}
+        />
+        <Checkbox
+          checked={isPublic}
+          onChange={event => setIsPublic(event.target.checked)}
+          label={t('events.public')}
         />
         <Checkbox
           checked={repeats}

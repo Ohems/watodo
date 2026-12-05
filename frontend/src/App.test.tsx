@@ -59,6 +59,7 @@ const mockSeries: EventSeriesManagement = {
   isAllDay: false,
   timezone: 'Europe/Helsinki',
   isVisible: true,
+  isPublic: false,
   rrule: null,
   recurrence: null,
   splitFromSeriesId: null,

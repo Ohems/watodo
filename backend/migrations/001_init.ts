@@ -24,6 +24,10 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
     date_format: { type: 'text', notNull: true, default: 'ymd' },
     // Time format used when displaying times: 24-hour or 12-hour clock.
     time_format: { type: 'text', notNull: true, default: '24h' },
+    // Personal iCalendar feed token: authorizes the calendar feed endpoint
+    // (calendar clients cannot send headers, so the token travels in the URL).
+    // NULL until first generated; rotated from the account settings.
+    calendar_feed_token: { type: 'text', unique: true },
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
     updated_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
@@ -492,6 +496,9 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
     rrule: { type: 'text' },
     timezone: { type: 'text', notNull: true, default: 'UTC' },
     is_visible: { type: 'boolean', notNull: true, default: true },
+    // Public series are exposed through the unauthenticated public calendar
+    // feed of their organization.
+    is_public: { type: 'boolean', notNull: true, default: false },
     // Links a series created by "edit/reschedule this and all following"
     // (split) to the original series it continues. NULL for original series.
     split_from_series_id: {

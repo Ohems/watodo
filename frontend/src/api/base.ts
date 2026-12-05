@@ -114,6 +114,7 @@ export const api = createApi({
     'UserEventAssignments',
     'Absence',
     'StaffingWorkload',
+    'CalendarFeedToken',
   ],
   endpoints: () => ({}),
 });

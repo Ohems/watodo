@@ -427,6 +427,32 @@ export async function mockOccurrences(page: Page, occurrences: unknown[] = []): 
 }
 
 /**
+ * Mocks the personal calendar feed token endpoints (used by the Account
+ * page). `rotate` controls what the rotate endpoint returns; the default
+ * returns a fixed new token.
+ */
+export async function mockCalendarFeedToken(
+  page: Page,
+  options: { token?: string | null; rotatedToken?: string } = {},
+): Promise<void> {
+  const token = options.token ?? 'e2e-feed-token';
+  const rotatedToken = options.rotatedToken ?? 'e2e-rotated-feed-token';
+  await page.route(
+    url => url.pathname === '/api/v1/users/@me/calendar-feed-token',
+    route => route.fulfill({ json: { calendarFeedToken: token } }),
+  );
+  await page.route(
+    url => url.pathname === '/api/v1/users/@me/calendar-feed-token/rotate',
+    route => {
+      if (route.request().method() === 'POST') {
+        return route.fulfill({ json: { calendarFeedToken: rotatedToken } });
+      }
+      return route.fulfill({ status: 405, json: { error: 'Method Not Allowed' } });
+    },
+  );
+}
+
+/**
  * Mocks all APIs commonly needed across pages: current user, organizations,
  * auth providers, notifications, and occurrences.
  */
@@ -446,6 +472,7 @@ export async function mockCommonApis(
   await mockMailStatus(page);
   await mockPushApis(page);
   await mockOccurrences(page);
+  await mockCalendarFeedToken(page);
 }
 
 /**

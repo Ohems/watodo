@@ -13,6 +13,7 @@
 // When a feature that persists data is added, extend this module so the seed
 // data keeps covering it (see AGENTS.md).
 
+import { randomBytes } from 'node:crypto';
 import type { Kysely, Transaction } from 'kysely';
 import type {
   Calendar,
@@ -382,6 +383,7 @@ async function createMockUsers(tx: Tx, seeds: MockUserSeed[]): Promise<User[]> {
         is_suspended: seed.isSuspended,
         is_blocked: seed.isBlocked,
         state: seed.state,
+        calendar_feed_token: randomBytes(32).toString('hex'),
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -1229,6 +1231,8 @@ export async function seedTestData(tx: Tx): Promise<void> {
     duration_minutes: 1440,
     is_all_day: true,
     timezone: 'UTC',
+    // Public community event, exposed through the public calendar feed.
+    is_public: true,
   });
   const cleanupSetupSlot = await addWorkRoleSlot(
     tx,
@@ -1765,6 +1769,8 @@ export async function seedTestData(tx: Tx): Promise<void> {
     duration_minutes: 1440,
     is_all_day: true,
     timezone: 'Europe/Helsinki',
+    // Public community event, exposed through the public calendar feed.
+    is_public: true,
   });
   const glovesSlot = await addWorkRoleSlot(
     tx,

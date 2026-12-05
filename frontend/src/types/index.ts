@@ -187,6 +187,8 @@ export interface EventSeries {
   isAllDay: boolean;
   timezone: string;
   isVisible: boolean;
+  /** Public series are exposed through the organization's public calendar feed. */
+  isPublic: boolean;
   rrule: string | null;
   recurrence: RecurrenceInput | null;
   /** The series this one was split from ("this and all following"), if any. */
@@ -206,6 +208,7 @@ export interface EventSeriesPush {
   isAllDay?: boolean;
   timezone?: string;
   isVisible?: boolean;
+  isPublic?: boolean;
   recurrence?: RecurrenceInput | null;
   siteId?: string | null;
   roomId?: string | null;

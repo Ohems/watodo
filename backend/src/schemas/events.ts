@@ -54,6 +54,7 @@ export const eventSeriesPushSchema = z.object({
   isAllDay: z.boolean().optional(),
   timezone: z.string().min(1).max(64).optional(),
   isVisible: z.boolean().optional(),
+  isPublic: z.boolean().optional(),
   recurrence: recurrenceSchema.optional(),
   siteId: z.uuid().nullable().optional(),
   roomId: z.uuid().nullable().optional(),
@@ -74,6 +75,7 @@ export const eventSeriesCloneSchema = z.object({
   title: z.string().min(1).max(MAX_TITLE_LENGTH).optional(),
   description: z.string().max(MAX_DESCRIPTION_LENGTH).nullable().optional(),
   calendarId: z.uuid().optional(),
+  isPublic: z.boolean().optional(),
   durationMinutes: z.number().int().min(1).max(43200).optional(),
   isAllDay: z.boolean().optional(),
   timezone: z.string().min(1).max(64).optional(),
@@ -96,6 +98,8 @@ export const occurrenceFilterSchema = z.object({
   unfilledOnly: z.coerce.boolean().optional(),
   /** Only occurrences with at least one unfilled critical slot (staffing view). */
   criticalOnly: z.coerce.boolean().optional(),
+  /** Only public series (unauthenticated calendar feed). */
+  publicOnly: z.coerce.boolean().optional(),
 });
 
 export type OccurrenceFilter = z.infer<typeof occurrenceFilterSchema>;

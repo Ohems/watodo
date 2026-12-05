@@ -64,6 +64,7 @@ const mockEventSeries: Array<Record<string, unknown>> = [
     isAllDay: false,
     timezone: 'UTC',
     isVisible: true,
+    isPublic: false,
     rrule: null,
     recurrence: null,
     createdAt: '2025-01-01T00:00:00.000Z',
@@ -87,6 +88,7 @@ const mockEventSeries: Array<Record<string, unknown>> = [
     isAllDay: true,
     timezone: 'UTC',
     isVisible: true,
+    isPublic: true,
     rrule: null,
     recurrence: null,
     createdAt: '2025-01-01T00:00:00.000Z',
@@ -146,6 +148,17 @@ test.describe('Event Management page', () => {
       await gotoApp(page, '/events/management');
 
       await expect(page.getByText('No results found')).toBeVisible();
+    });
+
+    test('shows the public state of each series as a badge', async ({ page }) => {
+      await setupEventManagement(page);
+      await gotoApp(page, '/events/management');
+
+      // Summer Festival is private, Winter Market is public.
+      const summerRow = page.locator('tr', { hasText: 'Summer Festival' });
+      await expect(summerRow.getByText('Private')).toBeVisible();
+      const winterRow = page.locator('tr', { hasText: 'Winter Market' });
+      await expect(winterRow.getByText('Public')).toBeVisible();
     });
 
     test('shows a continuation badge for series split from another series', async ({ page }) => {
@@ -277,6 +290,17 @@ test.describe('Event Config page', () => {
       await expect(page.getByText('End date')).toBeVisible();
       await expect(page.getByText('Never', { exact: true })).toBeVisible();
     });
+
+    test('shows the visible and public switches with the series state', async ({ page }) => {
+      await setupEventConfig(page, adminUser());
+      await gotoApp(page, '/events/1');
+
+      // Summer Festival is visible but not public.
+      await expect(page.getByRole('switch', { name: 'Visible' })).toBeChecked();
+      await expect(
+        page.getByRole('switch', { name: /Public \(shown in the public calendar feed\)/ }),
+      ).not.toBeChecked();
+    });
   });
 
   test.describe('permission-based UI', () => {
@@ -300,6 +324,11 @@ test.describe('Event Config page', () => {
       await expect(page.getByText('Main Hall')).toBeVisible();
       // Team shown as badge
       await expect(page.getByText('Setup Team').first()).toBeVisible();
+      // Visible/public switches are shown but disabled
+      await expect(page.getByRole('switch', { name: 'Visible' })).toBeDisabled();
+      await expect(
+        page.getByRole('switch', { name: /Public \(shown in the public calendar feed\)/ }),
+      ).toBeDisabled();
     });
   });
 
@@ -358,6 +387,42 @@ test.describe('Event Config page', () => {
 
       await expect(page.getByText('Booking conflicts')).toBeVisible();
       await expect(page.getByText(/Winter Market/)).toBeVisible();
+    });
+
+    test('toggling public sends PATCH with isPublic', async ({ page }) => {
+      await setupEventConfig(page, adminUser());
+      const captured = await interceptMutation(
+        page,
+        '**/api/v1/event-series/1',
+        'PATCH',
+        mockSeriesDetail,
+      );
+      await gotoApp(page, '/events/1');
+
+      await page.getByRole('switch', { name: /Public/ }).click();
+
+      await expect
+        .poll(() => captured.length, { message: 'PATCH event-series/1 was called' })
+        .toBe(1);
+      expect(captured[0].body).toEqual({ isPublic: true });
+    });
+
+    test('toggling visible off sends PATCH with isVisible false', async ({ page }) => {
+      await setupEventConfig(page, adminUser());
+      const captured = await interceptMutation(
+        page,
+        '**/api/v1/event-series/1',
+        'PATCH',
+        mockSeriesDetail,
+      );
+      await gotoApp(page, '/events/1');
+
+      await page.getByRole('switch', { name: 'Visible' }).click();
+
+      await expect
+        .poll(() => captured.length, { message: 'PATCH event-series/1 was called' })
+        .toBe(1);
+      expect(captured[0].body).toEqual({ isVisible: false });
     });
   });
 

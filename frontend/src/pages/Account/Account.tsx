@@ -38,6 +38,7 @@ import type {
   WeekStart,
 } from '../../types/index.js';
 import { validateUserSelfUpdate } from '../../validation.js';
+import CalendarFeedCard from './CalendarFeedCard.js';
 import NotificationSettingsCard from './NotificationSettingsCard.js';
 
 /** Week start options offered in the preferences. */
@@ -415,6 +416,8 @@ function AccountPage() {
       </Paper>
 
       <NotificationSettingsCard />
+
+      <CalendarFeedCard />
 
       <Paper shadow="sm" p="lg" mt="lg">
         <Title order={5} mb="md">
