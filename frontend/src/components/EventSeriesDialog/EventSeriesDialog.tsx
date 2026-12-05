@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   getApiErrorMessage,
+  useCloneEventSeriesMutation,
   useCreateEventSeriesMutation,
   useSplitEventSeriesMutation,
   useUpdateEventSeriesMutation,
@@ -21,6 +22,7 @@ import type {
   BookingConflict,
   Calendar,
   EventSeries,
+  EventSeriesClone,
   EventSeriesPush,
   FieldErrors,
   Organization,
@@ -35,13 +37,16 @@ import DateTimeField from '../DateTimeField/index.js';
 interface EventSeriesDialogProps {
   open: boolean;
   series: EventSeries | null;
+  // When set, the dialog clones this series: the save creates a new,
+  // independent series with the entered schedule, inheriting everything else.
+  cloneOf?: EventSeries | null;
   // When set, the dialog edits the given occurrence "and all following": the
   // save splits the series so the occurrence starts a new, independent series.
   splitOccurrenceStart?: string | null;
   calendars: Calendar[];
   organizations: Organization[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: EventSeries) => void;
 }
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -55,6 +60,7 @@ function toLocalInputValue(iso: string): string {
 function EventSeriesDialog({
   open,
   series,
+  cloneOf = null,
   splitOccurrenceStart = null,
   calendars,
   organizations,
@@ -71,7 +77,8 @@ function EventSeriesDialog({
   const [splitEventSeries, { isLoading: savingSplit }] = useSplitEventSeriesMutation();
   const [updateEventSeries, { isLoading: savingUpdate }] = useUpdateEventSeriesMutation();
   const [createEventSeries, { isLoading: savingCreate }] = useCreateEventSeriesMutation();
-  const saving = savingSplit || savingUpdate || savingCreate;
+  const [cloneEventSeries, { isLoading: savingClone }] = useCloneEventSeriesMutation();
+  const saving = savingSplit || savingUpdate || savingCreate || savingClone;
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -90,23 +97,27 @@ function EventSeriesDialog({
   const [until, setUntil] = useState('');
   const [count, setCount] = useState('');
 
+  // In clone mode the form is pre-filled from the source series; the entered
+  // schedule replaces the source's.
+  const source = cloneOf ?? series;
+
   useEffect(() => {
     if (!open) return;
     setError(null);
     setConflicts(undefined);
     setFieldErrors({});
-    if (series) {
-      setTitle(series.title);
-      setDescription(series.description ?? '');
-      setCalendarId(series.calendarId);
+    if (source) {
+      setTitle(source.title);
+      setDescription(source.description ?? '');
+      setCalendarId(source.calendarId);
       // In split mode ("this and all following") the new series starts at the
       // selected occurrence, not at the original series' start.
-      setStart(toLocalInputValue(splitOccurrenceStart ?? series.start));
-      setDurationMinutes(String(series.durationMinutes));
-      setIsAllDay(series.isAllDay);
-      setIsVisible(series.isVisible);
-      setTimezone(series.timezone);
-      const recurrence = series.recurrence;
+      setStart(toLocalInputValue(splitOccurrenceStart ?? source.start));
+      setDurationMinutes(String(source.durationMinutes));
+      setIsAllDay(source.isAllDay);
+      setIsVisible(source.isVisible);
+      setTimezone(source.timezone);
+      const recurrence = source.recurrence;
       setRepeats(recurrence !== null);
       setFreq(recurrence?.freq ?? 'WEEKLY');
       setInterval(String(recurrence?.interval ?? 1));
@@ -131,15 +142,15 @@ function EventSeriesDialog({
       setUntil('');
       setCount('');
     }
-  }, [open, series, splitOccurrenceStart]);
+  }, [open, source, splitOccurrenceStart]);
 
   // In create mode, default to the first calendar once the calendars have
   // loaded. This must not reset the rest of the form (e.g. a typed title).
   useEffect(() => {
-    if (open && !series && !calendarId && calendars.length > 0) {
+    if (open && !source && !calendarId && calendars.length > 0) {
       setCalendarId(calendars[0].id);
     }
-  }, [open, series, calendarId, calendars]);
+  }, [open, source, calendarId, calendars]);
 
   const selectedCalendar = calendars.find(calendar => calendar.id === calendarId);
   const calendarOrganization = organizations.find(
@@ -201,7 +212,12 @@ function EventSeriesDialog({
 
     try {
       let result: EventSeries | undefined;
-      if (splitOccurrenceStart && series) {
+      if (cloneOf) {
+        result = await cloneEventSeries({
+          seriesId: cloneOf.id,
+          data: payload as EventSeriesClone,
+        }).unwrap();
+      } else if (splitOccurrenceStart && series) {
         result = await splitEventSeries({
           seriesId: series.id,
           occurrenceStart: splitOccurrenceStart,
@@ -219,7 +235,7 @@ function EventSeriesDialog({
         // the mutation's invalidated tags refresh the lists on return.)
         setConflicts(result.conflicts);
       } else {
-        onSaved();
+        onSaved(result);
         onClose();
       }
     } catch (err) {
@@ -242,15 +258,22 @@ function EventSeriesDialog({
       opened={open}
       onClose={onClose}
       title={
-        splitOccurrenceStart
-          ? t('events.editFollowingTitle')
-          : series
-            ? t('events.editSeries')
-            : t('events.newSeries')
+        cloneOf
+          ? t('events.cloneSeries')
+          : splitOccurrenceStart
+            ? t('events.editFollowingTitle')
+            : series
+              ? t('events.editSeries')
+              : t('events.newSeries')
       }
       size="md"
     >
       <Stack gap="sm" mt="sm">
+        {cloneOf && (
+          <Alert color="blue" variant="light">
+            {t('events.cloneHint')}
+          </Alert>
+        )}
         {splitOccurrenceStart && (
           <Alert color="yellow" variant="light">
             {t('events.splitWarning')}

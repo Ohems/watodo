@@ -17,6 +17,7 @@ import type {
   EventCommentUpdate,
   EventInfoSlotPush,
   EventInfoSlotUpdate,
+  EventSeriesClone,
   EventSeriesPush,
   EventSeriesUpdate,
   EventWorkRolePush,
@@ -1352,6 +1353,178 @@ export async function splitEventSeries(
   });
 
   return serializeSeries(result, conflicts);
+}
+
+/**
+ * Clones a series with a new schedule: creates an independent new series that
+ * inherits the source's title, description, calendar, booking (site/room),
+ * duration, visibility and timezone (each overridable in `data`), but uses
+ * the given `start`/`recurrence` as its schedule. The parent template is
+ * copied as well: work role slots with their assignments, info slots, team
+ * links and series-level comments. The source series is left untouched and
+ * the clone is not linked to it (unlike a split).
+ * @param seriesId - The ID of the series to clone.
+ * @param data - The new schedule plus optional field overrides.
+ * @returns The newly created series.
+ */
+export async function cloneEventSeries(
+  seriesId: number,
+  data: EventSeriesClone,
+): Promise<EventSeriesResponse> {
+  logger.trace('eventService.cloneEventSeries');
+  const series = await getSeriesRowOrThrow(seriesId);
+
+  const calendarId = data.calendarId ?? series.calendar_id;
+  if (data.calendarId !== undefined) {
+    const calendar = await db
+      .selectFrom('calendars')
+      .select('id')
+      .where('id', '=', calendarId)
+      .executeTakeFirst();
+    if (!calendar) {
+      throw notFound(`Calendar ${calendarId} not found!`);
+    }
+  }
+
+  const timezone = data.timezone ?? series.timezone;
+  if (!isValidTimezone(timezone)) {
+    throw badRequest(`Unknown timezone: ${timezone}`);
+  }
+
+  const start = new Date(data.start);
+  const rrule = data.recurrence ? buildRruleString({ start, timezone }, data.recurrence) : null;
+  const durationMinutes = data.durationMinutes ?? series.duration_minutes;
+  const title = data.title ?? series.title;
+  const description = data.description !== undefined ? data.description : series.description;
+  const isAllDay = data.isAllDay ?? series.is_all_day;
+  const isVisible = data.isVisible ?? series.is_visible;
+
+  // Booking fields given in the request are validated and applied; otherwise
+  // the clone inherits the source series' booking unchanged.
+  const booking = await resolveBookingUpdates(data);
+  const bookingValues =
+    Object.keys(booking).length > 0
+      ? booking
+      : {
+          site_id: series.site_id,
+          room_id: series.room_id,
+          reserve_whole_site: series.reserve_whole_site,
+        };
+
+  const created = await db.transaction().execute(async tx => {
+    const newSeries = await tx
+      .insertInto('event_series')
+      .values({
+        title,
+        description,
+        calendar_id: calendarId,
+        ...bookingValues,
+        start,
+        duration_minutes: durationMinutes,
+        is_all_day: isAllDay,
+        rrule,
+        timezone,
+        is_visible: isVisible,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    // Copy the parent template so the clone is staffed and organized like the
+    // original: work role slots with their assignments, info slots, team
+    // links and series-level comments.
+    const parentSlots = await tx
+      .selectFrom('event_work_roles')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .where('event_occurrence_id', 'is', null)
+      .execute();
+    for (const slot of parentSlots) {
+      const newSlot = await tx
+        .insertInto('event_work_roles')
+        .values({
+          event_series_id: newSeries.id,
+          event_occurrence_id: null,
+          title: slot.title,
+          description: slot.description,
+          is_critical: slot.is_critical,
+          work_role_id: slot.work_role_id,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      const assignments = await tx
+        .selectFrom('event_work_role_assignments')
+        .selectAll()
+        .where('event_work_role_id', '=', slot.id)
+        .execute();
+      for (const assignment of assignments) {
+        await tx
+          .insertInto('event_work_role_assignments')
+          .values({ event_work_role_id: newSlot.id, user_id: assignment.user_id })
+          .execute();
+      }
+    }
+
+    const parentInfoSlots = await tx
+      .selectFrom('event_info_slots')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .where('event_occurrence_id', 'is', null)
+      .execute();
+    for (const infoSlot of parentInfoSlots) {
+      await tx
+        .insertInto('event_info_slots')
+        .values({
+          event_series_id: newSeries.id,
+          event_occurrence_id: null,
+          title: infoSlot.title,
+          description: infoSlot.description,
+          value: infoSlot.value,
+        })
+        .execute();
+    }
+
+    const teamLinks = await tx
+      .selectFrom('event_series_teams')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .execute();
+    for (const link of teamLinks) {
+      await tx
+        .insertInto('event_series_teams')
+        .values({ event_series_id: newSeries.id, team_id: link.team_id })
+        .execute();
+    }
+
+    const seriesComments = await tx
+      .selectFrom('event_comments')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .where('event_occurrence_id', 'is', null)
+      .execute();
+    for (const comment of seriesComments) {
+      await tx
+        .insertInto('event_comments')
+        .values({
+          event_series_id: newSeries.id,
+          event_occurrence_id: null,
+          user_id: comment.user_id,
+          body: comment.body,
+        })
+        .execute();
+    }
+
+    return newSeries;
+  });
+
+  // Conflict check runs outside the transaction (single-connection databases
+  // like PGlite deadlock when db is used inside the transaction callback).
+  const organization = await getCalendarOrganizationOrThrow(created.calendar_id);
+  const conflicts = await findSeriesBookingConflicts(
+    organization.organizationId,
+    created,
+    created.id,
+  );
+  return serializeSeries(created, conflicts);
 }
 
 // --- Occurrences ---

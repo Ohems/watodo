@@ -25,9 +25,9 @@ export async function seedPermissions(): Promise<number> {
 /**
  * Effective permissions of a single user: the union of the permissions granted
  * by all roles the user holds in organizations the user belongs to. Role
- * assignments scoped to a team or event type are stored on the assignment and
- * included in API responses; they do not restrict the permission union because
- * endpoints do not carry a team/event-type context yet.
+ * assignments scoped to a team are stored on the assignment and included in
+ * API responses; they do not restrict the permission union because endpoints
+ * do not carry a team context yet.
  * @param userId - The ID of the user.
  * @returns The effective permission codes for the user.
  */

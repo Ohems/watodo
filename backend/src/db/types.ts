@@ -90,7 +90,6 @@ export interface UserRoles {
   user_id: string;
   role_id: number;
   team_id: string | null;
-  event_type_id: number | null;
   created_at: Generated<Date>;
 }
 
@@ -272,25 +271,6 @@ export interface Calendars {
   organization_id: string;
 }
 
-export interface EventTypes {
-  id: Generated<number>;
-  name: string;
-  description: Generated<string>;
-  recurrence: string | null;
-  created_at: Generated<Date>;
-  updated_at: Generated<Date>;
-  calendar_id: string;
-}
-
-export interface EventTypeRoles {
-  id: Generated<number>;
-  event_type_id: number;
-  role_id: number | null;
-  team_id: string | null;
-  name: string;
-  description: Generated<string>;
-}
-
 export interface EventSeriesTable {
   id: Generated<number>;
   title: string;
@@ -412,8 +392,6 @@ export interface Database {
   notification_preferences: NotificationPreferences;
   push_subscriptions: PushSubscriptions;
   calendars: Calendars;
-  event_types: EventTypes;
-  event_type_roles: EventTypeRoles;
   event_series: EventSeriesTable;
   event_series_teams: EventSeriesTeams;
   event_occurrences: EventOccurrences;

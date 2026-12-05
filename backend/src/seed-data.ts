@@ -262,8 +262,6 @@ const SUMMARY_TABLES = [
   'notification_preferences',
   'push_subscriptions',
   'calendars',
-  'event_types',
-  'event_type_roles',
   'event_series',
   'event_series_teams',
   'event_occurrences',
@@ -440,33 +438,15 @@ async function createCalendar(tx: Tx, organizationId: string, name: string): Pro
     .executeTakeFirstOrThrow();
 }
 
-async function createEventType(
-  tx: Tx,
-  calendarId: string,
-  seed: { name: string; description: string; recurrence: string | null },
-) {
-  return tx
-    .insertInto('event_types')
-    .values({
-      name: seed.name,
-      description: seed.description,
-      recurrence: seed.recurrence,
-      calendar_id: calendarId,
-    })
-    .returningAll()
-    .executeTakeFirstOrThrow();
-}
-
 async function assignRole(
   tx: Tx,
   userId: string,
   roleId: number,
   teamId: string | null = null,
-  eventTypeId: number | null = null,
 ): Promise<void> {
   await tx
     .insertInto('user_roles')
-    .values({ user_id: userId, role_id: roleId, team_id: teamId, event_type_id: eventTypeId })
+    .values({ user_id: userId, role_id: roleId, team_id: teamId })
     .execute();
 }
 
@@ -1208,53 +1188,13 @@ export async function seedTestData(tx: Tx): Promise<void> {
   }
   const communityHallCalendar = await createCalendar(tx, firstOrganization.id, 'Community Hall');
 
-  const weeklyMeetingTypeOne = await createEventType(tx, defaultCalendarOne.id, {
-    name: 'Weekly Meeting',
-    description: 'A recurring weekly meeting.',
-    recurrence: 'RRULE:FREQ=WEEKLY',
-  });
-  await createEventType(tx, defaultCalendarOne.id, {
-    name: 'One-off Event',
-    description: 'A single, non-repeating event.',
-    recurrence: null,
-  });
-  const cleanupTypeOne = await createEventType(tx, communityHallCalendar.id, {
-    name: 'Cleanup Day',
-    description: 'A community cleanup day.',
-    recurrence: null,
-  });
-  await createEventType(tx, communityHallCalendar.id, {
-    name: 'Workshop',
-    description: 'A hands-on workshop.',
-    recurrence: 'RRULE:FREQ=WEEKLY;BYDAY=WE',
-  });
-
-  // Role assignments, including ones scoped to a team or an event type.
+  // Role assignments, including ones scoped to a team.
   await assignRole(tx, mockUsersOne[0].id, coordinatorRoleOne.id);
   await assignRole(tx, mockUsersOne[1].id, coordinatorRoleOne.id, teamsOne[0].id);
-  await assignRole(tx, mockUsersOne[2].id, memberRoleOne.id, null, cleanupTypeOne.id);
+  await assignRole(tx, mockUsersOne[2].id, memberRoleOne.id);
   for (const user of mockUsersOne.slice(3)) {
     await assignRole(tx, user.id, memberRoleOne.id);
   }
-
-  await tx
-    .insertInto('event_type_roles')
-    .values({
-      event_type_id: cleanupTypeOne.id,
-      team_id: teamsOne[0].id,
-      name: 'Setup crew',
-      description: 'Responsible for setting up before cleanup days.',
-    })
-    .execute();
-  await tx
-    .insertInto('event_type_roles')
-    .values({
-      event_type_id: weeklyMeetingTypeOne.id,
-      role_id: coordinatorRoleOne.id,
-      name: 'Meeting coordinator',
-      description: 'Prepares the agenda and chairs the meeting.',
-    })
-    .execute();
 
   // Team leaders and work role assignments: each team gets a leader, and some
   // teams are assigned one or more work roles.
@@ -1800,54 +1740,14 @@ export async function seedTestData(tx: Tx): Promise<void> {
   const mainCalendar = await createCalendar(tx, secondOrganization.id, 'Main Calendar');
   const sportsCalendar = await createCalendar(tx, secondOrganization.id, 'Sports Grounds');
 
-  const weeklyMeetingTypeTwo = await createEventType(tx, mainCalendar.id, {
-    name: 'Weekly Meeting',
-    description: 'A recurring weekly meeting.',
-    recurrence: 'RRULE:FREQ=WEEKLY',
-  });
-  await createEventType(tx, mainCalendar.id, {
-    name: 'One-off Event',
-    description: 'A single, non-repeating event.',
-    recurrence: null,
-  });
-  const sportsPracticeType = await createEventType(tx, sportsCalendar.id, {
-    name: 'Sports Practice',
-    description: 'A recurring sports practice.',
-    recurrence: 'RRULE:FREQ=WEEKLY;BYDAY=TU,TH',
-  });
-  await createEventType(tx, sportsCalendar.id, {
-    name: 'Tournament',
-    description: 'A one-off tournament.',
-    recurrence: null,
-  });
-
-  // Role assignments, including ones scoped to a team or an event type.
+  // Role assignments, including ones scoped to a team.
   await assignRole(tx, realUser.id, adminRoleTwo.id);
   await assignRole(tx, mockUsersTwo[0].id, coordinatorRoleTwo.id);
   await assignRole(tx, mockUsersTwo[1].id, coordinatorRoleTwo.id, teamsTwo[1].id);
-  await assignRole(tx, mockUsersTwo[2].id, memberRoleTwo.id, null, sportsPracticeType.id);
+  await assignRole(tx, mockUsersTwo[2].id, memberRoleTwo.id);
   for (const user of mockUsersTwo.slice(3)) {
     await assignRole(tx, user.id, memberRoleTwo.id);
   }
-
-  await tx
-    .insertInto('event_type_roles')
-    .values({
-      event_type_id: sportsPracticeType.id,
-      team_id: teamsTwo[1].id,
-      name: 'Practice coach',
-      description: 'Plans and leads the practice sessions.',
-    })
-    .execute();
-  await tx
-    .insertInto('event_type_roles')
-    .values({
-      event_type_id: weeklyMeetingTypeTwo.id,
-      role_id: coordinatorRoleTwo.id,
-      name: 'Meeting coordinator',
-      description: 'Prepares the agenda and chairs the meeting.',
-    })
-    .execute();
 
   // Team leaders and work role assignments for the second organization.
   await setTeamLeader(tx, teamsTwo[0].id, mockUsersTwo[0].id);

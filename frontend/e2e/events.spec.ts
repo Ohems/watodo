@@ -361,6 +361,86 @@ test.describe('Event Config page', () => {
     });
   });
 
+  test.describe('clone (new schedule)', () => {
+    const mockCalendars = [
+      {
+        id: 'cal-1',
+        name: 'Main Calendar',
+        organizationId: ORG_ID,
+        defaultTimezone: 'UTC',
+        createdAt: '2025-01-01T00:00:00.000Z',
+        updatedAt: '2025-01-01T00:00:00.000Z',
+      },
+    ];
+
+    async function setupEventConfigWithCalendars(
+      page: import('@playwright/test').Page,
+      user = adminUser(),
+    ) {
+      await setupEventConfig(page, user);
+      await page.route(
+        url =>
+          url.pathname === '/api/v1/calendars' && url.searchParams.get('organizationId') === ORG_ID,
+        route => route.fulfill({ json: mockCalendars }),
+      );
+    }
+
+    test('admin sees the Clone button', async ({ page }) => {
+      await setupEventConfigWithCalendars(page, adminUser());
+      await gotoApp(page, '/events/1');
+      await expect(page.getByRole('button', { name: 'Clone' })).toBeVisible();
+    });
+
+    test('regular user does not see the Clone button', async ({ page }) => {
+      await setupEventConfigWithCalendars(page, regularUser());
+      await gotoApp(page, '/events/1');
+      await expect(page.getByRole('button', { name: 'Clone' })).toHaveCount(0);
+    });
+
+    test('cloning POSTs to the clone endpoint with the new schedule and opens the new series', async ({
+      page,
+    }) => {
+      await setupEventConfigWithCalendars(page, adminUser());
+      const clonedSeries = {
+        ...mockSeriesDetail,
+        id: 3,
+        rrule: 'RRULE:FREQ=WEEKLY',
+        recurrence: { freq: 'WEEKLY' },
+      };
+      await page.route(
+        url => url.pathname === '/api/v1/event-series/3/management',
+        route => route.fulfill({ json: clonedSeries }),
+      );
+      const captured = await interceptMutation(
+        page,
+        '**/api/v1/event-series/1/clone',
+        'POST',
+        clonedSeries,
+      );
+      await gotoApp(page, '/events/1');
+
+      await page.getByRole('button', { name: 'Clone' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('Clone event series')).toBeVisible();
+      // Pre-filled from the source series.
+      await expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveValue('Summer Festival');
+      // Give the clone a new schedule: make it repeat weekly.
+      await dialog.getByRole('checkbox', { name: 'Repeats' }).check();
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+
+      await expect
+        .poll(() => captured.length, { message: 'POST /event-series/1/clone was called' })
+        .toBe(1);
+      expect(captured[0].body).toMatchObject({
+        title: 'Summer Festival',
+        calendarId: 'cal-1',
+        recurrence: { freq: 'WEEKLY' },
+      });
+      expect(typeof (captured[0].body as { start: string }).start).toBe('string');
+      await expect(page).toHaveURL('/events/3');
+    });
+  });
+
   test.describe('navigation', () => {
     test('back to list button returns to management', async ({ page }) => {
       await setupEventConfig(page, adminUser());

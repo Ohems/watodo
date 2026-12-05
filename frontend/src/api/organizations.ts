@@ -1,10 +1,4 @@
-import type {
-  Calendar,
-  CalendarPush,
-  EventType,
-  Organization,
-  OrganizationUpdate,
-} from '../types/index.js';
+import type { Calendar, CalendarPush, Organization, OrganizationUpdate } from '../types/index.js';
 import { api, withQuery } from './base.js';
 
 export const organizationsApi = api.injectEndpoints({
@@ -42,13 +36,6 @@ export const organizationsApi = api.injectEndpoints({
       query: data => ({ url: '/api/v1/calendars', method: 'POST', body: data }),
       invalidatesTags: ['Calendar'],
     }),
-
-    // --- Event types ---
-
-    getEventTypes: build.query<EventType[], string>({
-      query: organizationId => `/api/v1/organizations/${organizationId}/event-types`,
-      providesTags: ['EventTypes'],
-    }),
   }),
 });
 
@@ -58,5 +45,4 @@ export const {
   useUpdateOrganizationMutation,
   useGetCalendarsQuery,
   useCreateCalendarMutation,
-  useGetEventTypesQuery,
 } = organizationsApi;

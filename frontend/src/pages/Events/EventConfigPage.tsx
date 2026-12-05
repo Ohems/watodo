@@ -33,9 +33,11 @@ import {
   useGetAllRoomsQuery,
   useGetAllSitesQuery,
   useGetAllWorkRolesQuery,
+  useGetCalendarsQuery,
   useGetCurrentUserQuery,
   useGetEventSeriesInfoSlotsQuery,
   useGetEventSeriesManagementQuery,
+  useGetMyOrganizationsQuery,
   useGetTeamsQuery,
   useListEventWorkRolesQuery,
   useListExceptionsQuery,
@@ -45,6 +47,7 @@ import {
   useUpdateEventWorkRoleMutation,
 } from '../../api/index.js';
 import { BookingConflictsAlert } from '../../components/BookingConflictsAlert/index.js';
+import EventSeriesDialog from '../../components/EventSeriesDialog/EventSeriesDialog.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
 import { useFormatters } from '../../hooks/use-formatters.js';
@@ -107,6 +110,10 @@ function EventConfigPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   // Booking conflicts reported by the last save; the save itself succeeded.
   const [conflicts, setConflicts] = useState<BookingConflict[] | undefined>(undefined);
+  // Clone dialog: copies this series with a new schedule.
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const calendarsQuery = useGetCalendarsQuery(activeOrganizationId ?? skipToken);
+  const organizationsQuery = useGetMyOrganizationsQuery();
   const error = actionError ?? (seriesError ? getApiErrorMessage(seriesError) : null);
 
   const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null);
@@ -241,9 +248,14 @@ function EventConfigPage() {
       <Group justify="space-between" mb="md">
         <Title order={3}>{series.title}</Title>
         {canWrite && (
-          <Button variant="filled" onClick={handleSave} loading={saving}>
-            {t('common.save')}
-          </Button>
+          <Group gap="xs">
+            <Button variant="light" onClick={() => setCloneOpen(true)}>
+              {t('events.clone')}
+            </Button>
+            <Button variant="filled" onClick={handleSave} loading={saving}>
+              {t('common.save')}
+            </Button>
+          </Group>
         )}
       </Group>
 
@@ -793,6 +805,19 @@ function EventConfigPage() {
           {t('events.backToList')}
         </Button>
       </Box>
+
+      <EventSeriesDialog
+        open={cloneOpen}
+        series={null}
+        cloneOf={series}
+        calendars={calendarsQuery.data ?? []}
+        organizations={organizationsQuery.data ?? []}
+        onClose={() => setCloneOpen(false)}
+        onSaved={saved => {
+          setCloneOpen(false);
+          navigate(`/events/${saved.id}`);
+        }}
+      />
     </Box>
   );
 }

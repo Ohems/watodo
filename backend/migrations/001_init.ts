@@ -420,16 +420,6 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
     },
   });
 
-  // Event types
-  pgm.createTable('event_types', {
-    id: { type: 'serial', primaryKey: true },
-    name: { type: 'text', notNull: true },
-    description: { type: 'text', notNull: true, default: '' },
-    recurrence: { type: 'text' },
-    created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
-    updated_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
-    calendar_id: { type: 'uuid', notNull: true, references: 'calendars', onDelete: 'CASCADE' },
-  });
   // Roles (organization-specific)
   pgm.createTable('roles', {
     id: { type: 'serial', primaryKey: true },
@@ -465,37 +455,20 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
   );
   pgm.createIndex('role_permissions', 'permission_id');
 
-  // User roles (assignments can be scoped to a team and/or an event type)
+  // User roles (assignments can be scoped to a team)
   pgm.createTable('user_roles', {
     id: { type: 'serial', primaryKey: true },
     user_id: { type: 'uuid', notNull: true, references: 'users', onDelete: 'CASCADE' },
     role_id: { type: 'integer', notNull: true, references: 'roles', onDelete: 'CASCADE' },
     team_id: { type: 'uuid', references: 'teams', onDelete: 'CASCADE' },
-    event_type_id: { type: 'integer', references: 'event_types', onDelete: 'CASCADE' },
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
   pgm.addConstraint(
     'user_roles',
     'user_roles_user_role_scope_unique',
-    'UNIQUE NULLS NOT DISTINCT (user_id, role_id, team_id, event_type_id)',
+    'UNIQUE NULLS NOT DISTINCT (user_id, role_id, team_id)',
   );
   pgm.createIndex('user_roles', 'team_id');
-  pgm.createIndex('user_roles', 'event_type_id');
-
-  // Event type roles
-  pgm.createTable('event_type_roles', {
-    id: { type: 'serial', primaryKey: true },
-    event_type_id: {
-      type: 'integer',
-      notNull: true,
-      references: 'event_types',
-      onDelete: 'CASCADE',
-    },
-    role_id: { type: 'integer', references: 'roles', onDelete: 'CASCADE' },
-    team_id: { type: 'uuid', references: 'teams', onDelete: 'CASCADE' },
-    name: { type: 'text', notNull: true },
-    description: { type: 'text', notNull: true, default: '' },
-  });
 
   // Event series: a single event or an rrule-based recurring series.
   //
@@ -734,11 +707,9 @@ export async function down(pgm: MigrationBuilder): Promise<void> {
   pgm.dropTable('event_series_teams');
   pgm.dropTable('event_series');
   pgm.dropTable('team_work_roles');
-  pgm.dropTable('event_type_roles');
   pgm.dropTable('user_roles');
   pgm.dropTable('role_permissions');
   pgm.dropTable('roles');
-  pgm.dropTable('event_types');
   pgm.dropTable('calendars');
   pgm.dropTable('absences');
   pgm.dropTable('push_subscriptions');

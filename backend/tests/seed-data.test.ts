@@ -59,8 +59,6 @@ describe('seed-data script', () => {
       notification_preferences: 2,
       push_subscriptions: 1,
       calendars: 4,
-      event_types: 8,
-      event_type_roles: 4,
       event_series: 18,
       event_series_teams: 8,
       event_occurrences: 6,

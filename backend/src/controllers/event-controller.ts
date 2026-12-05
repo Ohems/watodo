@@ -12,6 +12,7 @@ import {
   eventInfoSlotsQuerySchema,
   eventInfoSlotUpdateSchema,
   eventInfoSlotValueSchema,
+  eventSeriesCloneSchema,
   eventSeriesPushSchema,
   eventSeriesQuerySchema,
   eventSeriesUpdateSchema,
@@ -32,6 +33,7 @@ import {
   assignUserToWorkRole,
   assignUserToWorkRoleBulk,
   cancelOccurrence,
+  cloneEventSeries,
   createEventComment,
   createEventInfoSlot,
   createEventSeries,
@@ -171,6 +173,20 @@ export async function deleteEventSeriesHandler(
 ): Promise<void> {
   await deleteEventSeries(parseId(request.params.seriesId, 'seriesId'));
   return reply.status(200).send({ success: true });
+}
+
+/**
+ * Clones a series with a new schedule: an independent copy that inherits the
+ * source's fields, work role slots (with assignments), info slots, team links
+ * and comments, but uses the given start/recurrence.
+ */
+export async function cloneEventSeriesHandler(
+  request: FastifyRequest<SeriesParams>,
+  reply: FastifyReply,
+): Promise<void> {
+  const data = eventSeriesCloneSchema.parse(request.body);
+  const series = await cloneEventSeries(parseId(request.params.seriesId, 'seriesId'), data);
+  return reply.status(200).send(series);
 }
 
 export async function getOccurrencesHandler(

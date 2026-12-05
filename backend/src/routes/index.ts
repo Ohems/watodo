@@ -5,7 +5,6 @@ import { authRoutes } from './auth.js';
 import { calendarRoutes } from './calendars.js';
 import { certificationRoutes } from './certifications.js';
 import { demoRoutes } from './demo.js';
-import { eventTypeRoutes } from './event-types.js';
 import { eventRoutes } from './events.js';
 import { instanceConfigRoutes } from './instance-config.js';
 import { localeRoutes } from './locales.js';
@@ -32,7 +31,6 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await organizationRoutes(app);
   await calendarRoutes(app);
   await eventRoutes(app);
-  await eventTypeRoutes(app);
   await teamRoutes(app);
   await siteRoutes(app);
   await roomRoutes(app);

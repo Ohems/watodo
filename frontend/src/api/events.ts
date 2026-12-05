@@ -9,6 +9,7 @@ import type {
   EventOccurrence,
   EventOccurrenceDetail,
   EventSeries,
+  EventSeriesClone,
   EventSeriesConfigUpdate,
   EventSeriesListQuery,
   EventSeriesManagement,
@@ -74,6 +75,15 @@ export const eventsApi = api.injectEndpoints({
     }),
     deleteEventSeries: build.mutation<void, number>({
       query: seriesId => ({ url: `/api/v1/event-series/${seriesId}`, method: 'DELETE' }),
+      invalidatesTags: ['EventSeries', 'EventSeriesManagement', 'Occurrences'],
+    }),
+    // Clone a series with a new schedule (inherits slots, info slots, teams)
+    cloneEventSeries: build.mutation<EventSeries, { seriesId: number; data: EventSeriesClone }>({
+      query: ({ seriesId, data }) => ({
+        url: `/api/v1/event-series/${seriesId}/clone`,
+        method: 'POST',
+        body: data,
+      }),
       invalidatesTags: ['EventSeries', 'EventSeriesManagement', 'Occurrences'],
     }),
 
@@ -612,6 +622,7 @@ export const {
   useCreateEventSeriesMutation,
   useUpdateEventSeriesMutation,
   useDeleteEventSeriesMutation,
+  useCloneEventSeriesMutation,
   useGetOccurrencesQuery,
   useGetSeriesOccurrencesQuery,
   useGetStaffingWorkloadQuery,

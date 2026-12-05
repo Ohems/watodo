@@ -111,7 +111,6 @@ export const api = createApi({
     'PushSubscriptions',
     'OrganizationUsers',
     'EventSeriesManagement',
-    'EventTypes',
     'UserEventAssignments',
     'Absence',
     'StaffingWorkload',

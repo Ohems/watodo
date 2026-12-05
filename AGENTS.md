@@ -155,7 +155,6 @@ backend/src/
 │   ├── auth.ts           # OAuth login/callback routes per provider + logout
 │   ├── users.ts          # User CRUD routes
 │   ├── events.ts         # Event series, occurrences, work role slots, comments routes
-│   ├── event-types.ts    # Event type list route
 │   ├── calendars.ts      # Calendar routes
 │   ├── notifications.ts  # Notification routes
 │   ├── organizations.ts  # Organization, team, site/room routes
@@ -203,7 +202,7 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
   and attaches them to the request as `request.auth` (`{ token, user, permissions }`).
   Permissions are defined by the system (see `permissions.ts`; the initial migration
   and `npm run seed:permissions` seed the `permissions` table from it), granted to organization-specific roles (`roles` + `role_permissions`), and
-  assigned to users (`user_roles`, optionally scoped to a team and/or an event type). A user's
+  assigned to users (`user_roles`, optionally scoped to a team). A user's
   effective permissions are the union of the permissions of all roles they hold in organizations
   they belong to. The `admin` permission bypasses all checks. Users can have multiple linked
   authentication accounts (`auth_accounts`) from Discord, Google or Microsoft; the OAuth logic
@@ -266,6 +265,7 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 - `PATCH /api/v1/event-series/:seriesId` - Update series (`events:write`; body may include `siteId`/`roomId`/`reserveWholeSite`; response carries `conflicts`)
 - `PATCH /api/v1/event-series/:seriesId/config` - Update site/room/team assignments (`events:write`; response carries `conflicts`)
 - `DELETE /api/v1/event-series/:seriesId` - Delete series (`events:write`)
+- `POST /api/v1/event-series/:seriesId/clone` - Clone series with a new schedule (`events:write`; body requires `start` and `recurrence` (null = one-off), all other fields optional and inherited from the source; copies the parent work role slots with assignments, info slots, team links and series comments; response carries `conflicts`)
 - `GET /api/v1/event-series/:seriesId/occurrences` - Occurrences of one series in a range (`events:read`)
 - `GET /api/v1/event-series/:seriesId/occurrences/:occurrenceStart` - Single occurrence detail (`events:read`)
 - `POST /api/v1/event-series/:seriesId/occurrences/:occurrenceStart/cancel` - Cancel occurrence (`events:write`; body `{ following?: boolean }` - with `following: true` the occurrence and all following ones are cancelled and the series is truncated just before it)
@@ -289,7 +289,6 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 - `POST /api/v1/event-series/:seriesId/comments` - Add comment (`events:write`)
 - `PATCH /api/v1/event-series/:seriesId/comments/:commentId` - Update comment (author only, `events:write`)
 - `DELETE /api/v1/event-series/:seriesId/comments/:commentId` - Delete comment (author only, `events:write`)
-- `GET /api/v1/organizations/:organizationId/event-types` - List all event types of an organization (no pagination, `events:read`)
 - `GET /api/v1/organizations/:organizationId/teams` - List teams with leader, assigned work roles and assigned event series (paginated, `team-management:read`)
 - `POST /api/v1/organizations/:organizationId/teams` - Create team (`team-management:write`; body may include `teamLeaderId`, `workRoleIds`, `eventSeriesIds`)
 - `GET /api/v1/organizations/:organizationId/teams/:teamId` - Get team (`team-management:read`)
@@ -306,7 +305,7 @@ Team-scoped routes (get/update team, members) also accept users who have the man
 - `PATCH /api/v1/organizations/:organizationId/roles/:roleId` - Update role (`role-management:write`)
 - `DELETE /api/v1/organizations/:organizationId/roles/:roleId` - Delete role (`role-management:write`)
 - `GET /api/v1/organizations/:organizationId/roles/:roleId/assignments` - List role assignments (`role-management:read`)
-- `POST /api/v1/organizations/:organizationId/roles/:roleId/assignments` - Assign role to user, optionally scoped to a team/event type (`role-management:write`)
+- `POST /api/v1/organizations/:organizationId/roles/:roleId/assignments` - Assign role to user, optionally scoped to a team (`role-management:write`)
 - `DELETE /api/v1/organizations/:organizationId/roles/:roleId/assignments/:assignmentId` - Remove role assignment (`role-management:write`)
 - `GET /api/v1/organizations/:organizationId/sites` - List sites (paginated, `site-management:read`)
 - `GET /api/v1/organizations/:organizationId/sites/all` - List all sites (no pagination, `site-management:read`)
@@ -447,7 +446,7 @@ frontend/src/
   are assigned via the `team_work_roles` join table and one or more event series
   via `event_series_teams`), team members (with an `is_manager` toggle granting
   management of that specific team), sites (physical locations), rooms (within sites),
-  calendars, event types, work roles (the role catalog), certifications,
+  calendars, work roles (the role catalog), certifications,
   user work roles (availability/qualification), user certifications,
   certification work roles (mandatory certifications per role),
   event series, event occurrences, event work roles (slots), event work role
@@ -505,7 +504,7 @@ frontend/src/
   `auth_accounts` links users to provider accounts (discord, google, microsoft);
   `roles` belong to an organization and are granted permissions via
   `role_permissions`; `user_roles` assigns roles to users and can be scoped to
-  a team and/or an event type.
+  a team.
 - **Table types**: Defined in `backend/src/db/types.ts` using snake_case column names
   (e.g. `provider_account_id`, `created_at`). Use `Generated<T>` for auto-generated columns.
 
@@ -616,7 +615,7 @@ Shared helpers live in `frontend/e2e/helpers.ts`:
 - `mockCommonApis(page, user, orgs)` sets up auth token, current user,
   organizations, auth providers, notifications, and occurrences mocks.
 - `mockOrgApis(page, orgId, options)` mocks all organization-scoped endpoints
-  (sites, rooms, teams, work roles, certifications, org users, event types).
+  (sites, rooms, teams, work roles, certifications, org users).
 - `mockMyWorkRolesAndCerts(page, orgId, options)` mocks self-service endpoints.
 - `interceptMutation(page, urlPattern, method, response)` captures mutation
   requests so tests can assert the URL, method, and body.
@@ -698,7 +697,7 @@ Key ones:
 - When you add a feature that persists data, update `backend/scripts/seed-data.ts` (run with
   `npm run seed:data -w backend`) so the generated test data covers the new feature. The script
   generates semi-realistic test data for both organizations, mock users, roles, teams (with leaders, work role and event series assignments), calendars,
-  event types, event series (previous/current/next month), materialized occurrences (with
+  event series (previous/current/next month), materialized occurrences (with
   cancel/reschedule flags), work role slots with assignments and comments.
   It must keep refusing to run unless the database has exactly one user and one
   organization (the state after the first login). The core seeding logic is exported as

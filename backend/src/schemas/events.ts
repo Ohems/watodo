@@ -62,6 +62,29 @@ export const eventSeriesPushSchema = z.object({
 
 export const eventSeriesUpdateSchema = eventSeriesPushSchema.partial();
 
+/**
+ * Clone request: creates a copy of an existing series with a new schedule.
+ * `start` and `recurrence` (null = one-off) define the new schedule and are
+ * required; every other field is optional and inherited from the source
+ * series when omitted.
+ */
+export const eventSeriesCloneSchema = z.object({
+  start: z.iso.datetime(),
+  recurrence: recurrenceSchema,
+  title: z.string().min(1).max(MAX_TITLE_LENGTH).optional(),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).nullable().optional(),
+  calendarId: z.uuid().optional(),
+  durationMinutes: z.number().int().min(1).max(43200).optional(),
+  isAllDay: z.boolean().optional(),
+  timezone: z.string().min(1).max(64).optional(),
+  isVisible: z.boolean().optional(),
+  siteId: z.uuid().nullable().optional(),
+  roomId: z.uuid().nullable().optional(),
+  reserveWholeSite: z.boolean().optional(),
+});
+
+export type EventSeriesClone = z.infer<typeof eventSeriesCloneSchema>;
+
 // --- Occurrence filter ---
 
 export const occurrenceFilterSchema = z.object({

@@ -214,6 +214,11 @@ export interface EventSeriesPush {
 
 export type EventSeriesUpdate = Partial<EventSeriesPush>;
 
+/** Clone request: like a push, but `recurrence` is required (null = one-off). */
+export type EventSeriesClone = Omit<EventSeriesPush, 'recurrence'> & {
+  recurrence: RecurrenceInput | null;
+};
+
 export interface EventOccurrence {
   /** Stable ID of the materialized occurrence instance, or null if not yet materialized. */
   occurrenceId: number | null;
@@ -778,16 +783,6 @@ export interface OrganizationUser {
 }
 
 // --- Event series management ---
-
-export interface EventType {
-  id: number;
-  name: string;
-  description: string;
-  recurrence: string | null;
-  calendarId: string;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export interface EventSeriesTeam {
   id: string;

@@ -23,7 +23,6 @@ export const roleUpdateSchema = rolePushSchema.partial();
 export const roleAssignmentSchema = z.object({
   userId: z.uuid(),
   teamId: z.uuid().optional(),
-  eventTypeId: z.number().int().optional(),
 });
 
 export type RolePush = z.infer<typeof rolePushSchema>;

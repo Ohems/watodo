@@ -238,19 +238,6 @@ export async function assignRole(
     }
   }
 
-  if (data.eventTypeId) {
-    const eventType = await db
-      .selectFrom('event_types')
-      .innerJoin('calendars', 'calendars.id', 'event_types.calendar_id')
-      .select('event_types.id')
-      .where('event_types.id', '=', data.eventTypeId)
-      .where('calendars.organization_id', '=', organizationId)
-      .executeTakeFirst();
-    if (!eventType) {
-      throw httpError(400, 'Event type not found in this organization!');
-    }
-  }
-
   try {
     return await db
       .insertInto('user_roles')
@@ -258,7 +245,6 @@ export async function assignRole(
         user_id: data.userId,
         role_id: roleId,
         team_id: data.teamId ?? null,
-        event_type_id: data.eventTypeId ?? null,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
