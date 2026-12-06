@@ -82,6 +82,7 @@ Run from `frontend/`:
 | Command | Description |
 |---------|-------------|
 | `npm run test:e2e` | Run Playwright E2E tests (builds the frontend first; for direct `npx playwright test` runs, build with `npm run build -w frontend` beforehand) |
+| `npm run test:e2e:screenshots` | Regenerate the promotional screenshots in `docs/public/screenshots/` (chromium only; excluded from the normal E2E run via `testIgnore` in `playwright.config.ts`, run only when the UI changes) |
 | `npm run test:e2e:headed` | Run E2E tests in headed mode |
 | `npm run test:e2e:ui` | Run E2E tests with Playwright UI |
 | `npm run test:all` | Run unit tests + E2E tests |
@@ -592,6 +593,10 @@ Group frontend tests by the page or component being tested, for example `Account
   `beforeEach`). The frontend has no hardcoded provider fallback.
 - Run: `npm run test:e2e -w frontend` (builds first)
 - Install browsers first: `npm run playwright:install -w frontend`
+- `e2e/screenshots.spec.ts` is excluded from the normal E2E run (`testIgnore`
+  in `playwright.config.ts`) because it regenerates the committed promotional
+  screenshots in `docs/public/screenshots/` on every run. Run it only when the
+  UI changes: `npm run test:e2e:screenshots -w frontend` (chromium only).
 
 #### E2E test requirements
 

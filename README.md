@@ -49,6 +49,7 @@ A prebuilt image (`ohems/watodo` on Docker Hub, published on each release) with 
 | `npm run dev` | Start both backend and frontend dev servers |
 | `npm run build` | Build both backend and frontend |
 | `npm run test` | Run all tests |
+| `npm run test:frontend:e2e:screenshots` | Regenerate the promotional screenshots in `docs/public/screenshots/` (excluded from the normal E2E run; only run when the UI changes) |
 | `npm run lint` | Lint all code with Biome |
 | `npm run format:write` | Format all code with Biome |
 | `npm run check:fix` | Lint + format fix all code |

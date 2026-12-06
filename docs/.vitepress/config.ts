@@ -23,6 +23,7 @@ export default defineConfig({
   themeConfig: {
     logo: '/logo.svg',
     nav: [
+      { text: 'Screenshots', link: '/screenshots' },
       { text: 'Self-hosting', link: '/self-hosting/' },
       { text: 'Admin guide', link: '/admin-guide/' },
       {

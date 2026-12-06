@@ -2,6 +2,11 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
+  // The promotional screenshot spec regenerates committed images in
+  // docs/public/screenshots/ on every run, so it is excluded from the normal
+  // E2E suite. Run it explicitly with `npm run test:e2e:screenshots -w frontend`
+  // (uses playwright.screenshots.config.ts, which does not ignore it).
+  testIgnore: '**/screenshots.spec.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
