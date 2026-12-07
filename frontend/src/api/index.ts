@@ -23,6 +23,7 @@ export * from './notifications.js';
 export * from './organization-users.js';
 export * from './organizations.js';
 export * from './push.js';
+export * from './roles.js';
 export * from './rooms.js';
 export * from './sites.js';
 export * from './teams.js';

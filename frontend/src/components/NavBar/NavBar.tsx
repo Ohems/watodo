@@ -48,6 +48,7 @@ function NavBar() {
         { label: t('nav.orgGeneral'), path: '/organization/general' },
         { label: t('nav.orgSites'), path: '/organization/sites' },
         { label: t('nav.orgWorkRoles'), path: '/organization/work-roles' },
+        { label: t('nav.orgRoles'), path: '/organization/roles' },
         { label: t('nav.orgUsers'), path: '/organization/users' },
       ],
     },

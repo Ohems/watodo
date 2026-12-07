@@ -18,6 +18,7 @@ import StaffingPage from './pages/Events/StaffingPage.js';
 import Home from './pages/Home/Home.js';
 import LoginPage from './pages/Login/LoginPage.js';
 import OrgGeneralPage from './pages/Organization/OrgGeneralPage.js';
+import OrgRolesPage from './pages/Organization/OrgRolesPage.js';
 import OrgSitesPage from './pages/Organization/OrgSitesPage.js';
 import OrgUserProfilePage from './pages/Organization/OrgUserProfilePage.js';
 import OrgUsersPage from './pages/Organization/OrgUsersPage.js';
@@ -85,6 +86,7 @@ function AppContent() {
         <Route path="/organization/sites/:siteId/rooms/:roomId" element={<RoomConfigPage />} />
         <Route path="/organization/work-roles" element={<OrgWorkRolesPage />} />
         <Route path="/organization/work-roles/:workRoleId" element={<WorkRoleConfigPage />} />
+        <Route path="/organization/roles" element={<OrgRolesPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/absences" element={<AbsencesPage />} />
         <Route path="/organization/users" element={<OrgUsersPage />} />

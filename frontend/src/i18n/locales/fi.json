@@ -37,6 +37,7 @@
     "orgGeneral": "Yleiset",
     "orgSites": "Toimipaikat",
     "orgWorkRoles": "Työroolit",
+    "orgRoles": "Roolit",
     "orgUsers": "Käyttäjät",
     "profile": "Profiili",
     "account": "Tili",
@@ -130,6 +131,24 @@
     "editRoom": "Muokkaa huonetta",
     "noRooms": "Ei huoneita vielä",
     "backToSite": "Takaisin toimipaikkaan"
+  },
+  "roles": {
+    "title": "Roolit",
+    "addNew": "Lisää rooli",
+    "newRole": "Uusi rooli",
+    "editRole": "Muokkaa roolia",
+    "noRoles": "Ei rooleja vielä",
+    "noPermissions": "Ei oikeuksia",
+    "noAccess": "Sinulla ei ole oikeutta tarkastella rooleja.",
+    "permissions": "Oikeudet",
+    "selectPermissions": "Valitse oikeudet...",
+    "assignments": "Roolin omaavat käyttäjät",
+    "noAssignments": "Millään käyttäjällä ei vielä ole tätä roolia",
+    "selectUser": "Valitse käyttäjä...",
+    "assign": "Määritä",
+    "assigned": "Määrätty",
+    "remove": "Poista",
+    "deleteRoleConfirm": "Poista rooli \"{{name}}\" ja kaikki sen määritykset?"
   },
   "workRoles": {
     "title": "Työroolit",

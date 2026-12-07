@@ -37,6 +37,7 @@
     "orgGeneral": "General",
     "orgSites": "Sites",
     "orgWorkRoles": "Work Roles",
+    "orgRoles": "Roles",
     "orgUsers": "Users",
     "profile": "Profile",
     "account": "Account",
@@ -130,6 +131,24 @@
     "editRoom": "Edit room",
     "noRooms": "No rooms yet",
     "backToSite": "Back to site"
+  },
+  "roles": {
+    "title": "Roles",
+    "addNew": "Add role",
+    "newRole": "New role",
+    "editRole": "Edit role",
+    "noRoles": "No roles yet",
+    "noPermissions": "No permissions",
+    "noAccess": "You do not have permission to view roles.",
+    "permissions": "Permissions",
+    "selectPermissions": "Select permissions...",
+    "assignments": "Assigned users",
+    "noAssignments": "No users assigned to this role yet",
+    "selectUser": "Select a user...",
+    "assign": "Assign",
+    "assigned": "Assigned",
+    "remove": "Remove",
+    "deleteRoleConfirm": "Delete the role \"{{name}}\" and all its assignments?"
   },
   "workRoles": {
     "title": "Work Roles",

@@ -110,6 +110,7 @@ export const api = createApi({
     'PushVapidKey',
     'PushSubscriptions',
     'OrganizationUsers',
+    'Role',
     'EventSeriesManagement',
     'UserEventAssignments',
     'Absence',

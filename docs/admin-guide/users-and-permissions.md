@@ -27,9 +27,12 @@ assigned to users; an assignment can additionally be scoped to a single team and
 a single event type. A user's effective permissions are the union of the permissions
 of all roles they hold in the organizations they belong to.
 
-Manage roles and their assignments in the organization user views
-(`/organization/users`, `/organization/users/:userId`). An `Admin` role with the
-`admin` permission is created automatically for the first user of an instance.
+Manage roles and their assignments on the Roles page (`/organization/roles`),
+which is visible to users with `role-management:read`. Creating, editing and
+deleting roles, and assigning or removing users, requires
+`role-management:write`. An `Admin` role with the `admin` permission is created
+automatically for the first user of an instance. A user's assigned roles are
+also shown on their organization profile (`/organization/users/:userId`).
 
 ## Team managers
 

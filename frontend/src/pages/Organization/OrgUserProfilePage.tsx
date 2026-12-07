@@ -24,10 +24,13 @@ import {
   useGetAllWorkRolesQuery,
   useGetCurrentUserQuery,
   useGetOrganizationUserQuery,
+  useGetRoleAssignmentsQuery,
+  useGetRolesQuery,
   useGetUserCertificationsQuery,
   useGetUserWorkRolesQuery,
   useRemoveUserCertificationMutation,
   useRemoveUserWorkRoleMutation,
+  useUnassignRoleMutation,
   useUpdateUserCertificationMutation,
   useUpdateUserWorkRoleMutation,
 } from '../../api/index.js';
@@ -36,10 +39,12 @@ import DateField from '../../components/DateField/index.js';
 import { EventAssignmentsCard } from '../../components/EventAssignmentsCard/index.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
+import { usePermissions } from '../../hooks/use-permissions.js';
 import {
   selectActiveOrganizationId,
   selectIsOrganizationLoaded,
 } from '../../store/organization-slice.js';
+import type { RoleWithPermissions } from '../../types/index.js';
 
 function OrgUserProfilePage() {
   const { t } = useTranslation();
@@ -48,10 +53,13 @@ function OrgUserProfilePage() {
   const activeOrganizationId = useAppSelector(selectActiveOrganizationId);
   const organizationsLoaded = useAppSelector(selectIsOrganizationLoaded);
   const { data: currentUser } = useGetCurrentUserQuery();
+  const { hasPermission } = usePermissions();
 
   const canManage =
     currentUser?.permissions?.includes('admin') === true ||
     currentUser?.permissions?.includes('work-role-management:write') === true;
+  const canManageRoles = hasPermission('role-management:write');
+  const canViewRoles = hasPermission('role-management:read');
 
   const {
     data: user,
@@ -83,6 +91,11 @@ function OrgUserProfilePage() {
   const [addUserCert] = useAddUserCertificationMutation();
   const [removeUserCert] = useRemoveUserCertificationMutation();
   const [updateUserCert] = useUpdateUserCertificationMutation();
+
+  // Roles list for the roles section (fetched when the user can view roles).
+  const { data: allOrgRoles, isError: allOrgRolesError } = useGetRolesQuery(
+    canViewRoles && activeOrganizationId ? activeOrganizationId : skipToken,
+  );
 
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -492,11 +505,100 @@ function OrgUserProfilePage() {
         )}
       </Paper>
 
+      {/* Roles */}
+      {canViewRoles && (
+        <Paper shadow="sm" p="lg" mb="lg">
+          <Title order={4} mb="md">
+            {t('roles.title')}
+          </Title>
+          {allOrgRolesError ? (
+            <QueryError />
+          ) : (allOrgRoles ?? []).length === 0 ? (
+            <Text c="dimmed">{t('roles.noRoles')}</Text>
+          ) : (
+            <Stack gap="xs">
+              {(allOrgRoles ?? []).map(role => (
+                <UserRoleRow
+                  key={role.id}
+                  organizationId={activeOrganizationId}
+                  role={role}
+                  userId={user.id}
+                  canManage={canManageRoles}
+                />
+              ))}
+            </Stack>
+          )}
+        </Paper>
+      )}
+
       {/* Event assignments */}
       {activeOrganizationId && userId && (
         <EventAssignmentsCard organizationId={activeOrganizationId} userId={userId} />
       )}
     </Box>
+  );
+}
+
+interface UserRoleRowProps {
+  organizationId: string;
+  role: RoleWithPermissions;
+  userId: string;
+  canManage: boolean;
+}
+
+/** One role row on the user profile: shows whether the user holds the role and allows unassigning. */
+function UserRoleRow({ organizationId, role, userId, canManage }: UserRoleRowProps) {
+  const { t } = useTranslation();
+  const { data: assignments } = useGetRoleAssignmentsQuery({ organizationId, roleId: role.id });
+  const [unassignRole] = useUnassignRoleMutation();
+  const [error, setError] = useState<string | null>(null);
+
+  const assignment = (assignments ?? []).find(a => a.userId === userId);
+
+  const handleUnassign = async () => {
+    if (!assignment) return;
+    setError(null);
+    try {
+      await unassignRole({
+        organizationId,
+        roleId: role.id,
+        assignmentId: assignment.id,
+      }).unwrap();
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    }
+  };
+
+  return (
+    <Group justify="space-between">
+      <Group gap="sm" wrap="wrap">
+        <Text fw={assignment ? 500 : 400}>{role.name}</Text>
+        {assignment && (
+          <Badge color="green" variant="light" size="sm">
+            {t('roles.assigned')}
+          </Badge>
+        )}
+        {role.permissions.length > 0 && (
+          <Group gap={4} wrap="wrap">
+            {role.permissions.map(p => (
+              <Badge key={p} size="sm" variant="light" color={p === 'admin' ? 'red' : 'blue'}>
+                {p}
+              </Badge>
+            ))}
+          </Group>
+        )}
+      </Group>
+      {canManage && assignment && (
+        <Button variant="subtle" color="red" size="xs" onClick={handleUnassign}>
+          {t('roles.remove')}
+        </Button>
+      )}
+      {error && (
+        <Text size="sm" c="red">
+          {error}
+        </Text>
+      )}
+    </Group>
   );
 }
 

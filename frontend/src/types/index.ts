@@ -878,6 +878,48 @@ export interface OccurrenceFilter {
   criticalOnly?: boolean;
 }
 
+// --- Roles and permissions ---
+
+export interface Role {
+  id: number;
+  name: string;
+  description: string;
+  organizationId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RoleWithPermissions extends Role {
+  permissions: string[];
+}
+
+export interface RolePush {
+  name: string;
+  description?: string;
+  permissions?: string[];
+}
+
+export interface RoleUpdate {
+  name?: string;
+  description?: string;
+  permissions?: string[];
+}
+
+export interface RoleAssignment {
+  id: number;
+  userId: string;
+  roleId: number;
+  teamId: string | null;
+  userName: string;
+  userEmail: string;
+  createdAt: string;
+}
+
+export interface RoleAssignmentInput {
+  userId: string;
+  teamId?: string;
+}
+
 // --- Table query ---
 
 export interface TableQuery {

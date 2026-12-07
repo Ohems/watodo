@@ -7,13 +7,51 @@ import type { RoleAssignmentInput, RolePush, RoleUpdate } from '../schemas/index
 
 const logger = createLogger('role-service');
 
-export interface RoleWithPermissions extends Role {
+export interface RoleWithPermissions {
+  id: number;
+  name: string;
+  description: string;
+  organizationId: string;
   permissions: string[];
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface RoleAssignmentWithUser extends UserRole {
-  user_name: string;
-  user_email: string;
+export interface RoleAssignmentWithUser {
+  id: number;
+  userId: string;
+  roleId: number;
+  teamId: string | null;
+  userName: string;
+  userEmail: string;
+  createdAt: string;
+}
+
+/** Maps a raw roles table row to the camelCase API shape. */
+function toRoleApi(role: Role): Omit<RoleWithPermissions, 'permissions'> {
+  return {
+    id: role.id,
+    name: role.name,
+    description: role.description,
+    organizationId: role.organization_id,
+    createdAt: role.created_at.toISOString(),
+    updatedAt: role.updated_at.toISOString(),
+  };
+}
+
+/** Maps a raw user_roles row (joined with users) to the camelCase API shape. */
+function toAssignmentApi(
+  row: UserRole & { user_name: string; user_email: string },
+): RoleAssignmentWithUser {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    roleId: row.role_id,
+    teamId: row.team_id,
+    userName: row.user_name,
+    userEmail: row.user_email,
+    createdAt: row.created_at.toISOString(),
+  };
 }
 
 async function getOrganizationOrThrow(organizationId: string): Promise<void> {
@@ -78,7 +116,10 @@ async function attachPermissions(
     byRole.set(row.role_id, list);
   }
 
-  return roles.map(role => ({ ...role, permissions: byRole.get(role.id) ?? [] }));
+  return roles.map(role => ({
+    ...toRoleApi(role),
+    permissions: byRole.get(role.id) ?? [],
+  }));
 }
 
 async function replaceRolePermissions(
@@ -189,7 +230,7 @@ export async function listAssignments(
   logger.trace('roleService.listAssignments');
   await getRoleInOrganizationOrThrow(organizationId, roleId);
 
-  return db
+  const rows = await db
     .selectFrom('user_roles')
     .innerJoin('users', 'users.id', 'user_roles.user_id')
     .selectAll('user_roles')
@@ -197,13 +238,15 @@ export async function listAssignments(
     .where('user_roles.role_id', '=', roleId)
     .orderBy('user_roles.id', 'asc')
     .execute();
+
+  return rows.map(toAssignmentApi);
 }
 
 export async function assignRole(
   organizationId: string,
   roleId: number,
   data: RoleAssignmentInput,
-): Promise<UserRole> {
+): Promise<RoleAssignmentWithUser> {
   logger.trace('roleService.assignRole');
   await getRoleInOrganizationOrThrow(organizationId, roleId);
 
@@ -239,7 +282,7 @@ export async function assignRole(
   }
 
   try {
-    return await db
+    const assignment = await db
       .insertInto('user_roles')
       .values({
         user_id: data.userId,
@@ -248,6 +291,16 @@ export async function assignRole(
       })
       .returningAll()
       .executeTakeFirstOrThrow();
+    const userRow = await db
+      .selectFrom('users')
+      .select(['name', 'email'])
+      .where('id', '=', data.userId)
+      .executeTakeFirstOrThrow();
+    return toAssignmentApi({
+      ...assignment,
+      user_name: userRow.name,
+      user_email: userRow.email,
+    });
   } catch (error) {
     // The unique constraint treats NULL scope values as equal.
     if (isUniqueViolation(error)) {
