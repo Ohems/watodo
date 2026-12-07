@@ -1,6 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import { config as dotenvConfig } from 'dotenv';
 
-dotenvConfig();
+// Load the repo-root .env (two levels up from backend/src) so the backend
+// finds its configuration regardless of the working directory it is started
+// from. dotenv does not override variables that are already set.
+dotenvConfig({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 export const config = {
   port: Number.parseInt(process.env.PORT ?? '3000', 10),

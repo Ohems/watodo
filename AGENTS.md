@@ -24,8 +24,7 @@ monorepo with two npm workspaces:
 docker compose up -d       # start PostgreSQL and Redis (development only)
 docker compose --profile garage up -d watodo-garage # also start Garage (S3) for attachments
 npm install                # install all workspace dependencies
-cp .env.sample .env       # configure environment
-cp .env.sample backend/.env # backend commands run with cwd=backend/ and load .env from there
+cp .env.sample .env       # configure environment (repo root; the backend loads it from there)
 npm run migrate -w backend # apply database migrations
 npm run dev                # start both dev servers
 ```

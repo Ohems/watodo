@@ -1,10 +1,12 @@
 # Configuration
 
-All configuration is done with environment variables loaded from `.env` files
-(dotenv). The backend runs with `backend/` as its working directory and loads
-`backend/.env`. Copy `.env.sample` to both the repo root and `backend/`.
-Variables already present in the process environment take precedence over the
-`.env` file (dotenv does not override them).
+All configuration is done with environment variables loaded from the `.env`
+file at the repository root (dotenv). The backend loads it by an absolute path
+derived from its own module location, so the working directory does not matter;
+`node-pg-migrate` commands pass `--envPath ../.env` for the same reason. Copy
+`.env.sample` to `.env` once at the repo root. Variables already present in the
+process environment take precedence over the `.env` file (dotenv does not
+override them).
 
 ## Core
 
