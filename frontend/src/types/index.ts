@@ -812,6 +812,24 @@ export interface OrganizationUser {
   createdAt: string;
 }
 
+export interface OrganizationUserWorkRole {
+  id: number;
+  workRoleId: number;
+  name: string;
+  isQualified: boolean;
+}
+
+export interface OrganizationUserTeam {
+  id: string;
+  name: string;
+  isManager: boolean;
+}
+
+export interface OrganizationUserListItem extends OrganizationUser {
+  workRoles: OrganizationUserWorkRole[];
+  teams: OrganizationUserTeam[];
+}
+
 // --- Event series management ---
 
 export interface EventSeriesTeam {
