@@ -7,6 +7,8 @@
 
 Community event and responsibility management tool. Primarily aimed at organizations and communities that employ a large number of volunteers and need to manage volunteer assignments and workload.
 
+[Documentation and hosting guides](https://ohems.github.io/watodo/)
+
 ## Tech Stack
 
 - **Backend**: Fastify v5, TypeScript, Kysely + node-pg-migrate, PostgreSQL, Redis
