@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { config } from '../config.js';
 import { absenceRoutes } from './absences.js';
+import { attachmentRoutes } from './attachments.js';
 import { authRoutes } from './auth.js';
 import { calendarFeedRoutes } from './calendar-feed.js';
 import { calendarRoutes } from './calendars.js';
@@ -28,6 +29,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await localeRoutes(app);
   await userRoutes(app);
   await absenceRoutes(app);
+  await attachmentRoutes(app);
   await roleRoutes(app);
   await organizationRoutes(app);
   await calendarRoutes(app);

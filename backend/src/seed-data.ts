@@ -13,7 +13,7 @@
 // When a feature that persists data is added, extend this module so the seed
 // data keeps covering it (see AGENTS.md).
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { Kysely, Transaction } from 'kysely';
 import type {
   Calendar,
@@ -41,6 +41,7 @@ import {
   type RecurrenceSeriesRule,
   toWallClockDate,
 } from './services/recurrence.js';
+import { buildStorageKey, isStorageConfigured, uploadObject } from './services/storage-service.js';
 
 const logger = createLogger('seed-data');
 
@@ -270,6 +271,7 @@ const SUMMARY_TABLES = [
   'event_work_role_assignments',
   'event_comments',
   'absences',
+  'attachments',
 ] as const;
 
 const now = new Date();
@@ -984,6 +986,64 @@ async function seedWeeklyMeeting(
  * the test suite can run it against PGlite and assert the resulting row
  * counts. The caller must ensure exactly one user and one organization exist.
  */
+/**
+ * Seeds a few attachment rows with tiny placeholder blobs: a profile picture
+ * for the real user and one attachment on the first organization. No-op when
+ * S3 object storage is not configured (the blobs live in the bucket, so there
+ * is nothing meaningful to seed without it).
+ */
+async function seedAttachments(tx: Tx, realUser: User, organizationId: string): Promise<void> {
+  if (!isStorageConfigured()) return;
+  const seeds = [
+    {
+      organizationId: null,
+      entityType: 'user' as const,
+      entityId: realUser.id,
+      kind: 'avatar' as const,
+      filename: 'avatar.svg',
+      contentType: 'image/svg+xml',
+      content:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="32" fill="#228be6"/></svg>',
+    },
+    {
+      organizationId,
+      entityType: 'organization' as const,
+      entityId: organizationId,
+      kind: 'file' as const,
+      filename: 'welcome.txt',
+      contentType: 'text/plain',
+      content: 'Welcome to the demo instance!',
+    },
+  ];
+  for (const seed of seeds) {
+    const id = randomUUID();
+    const storageKey = buildStorageKey(
+      seed.organizationId,
+      seed.entityType,
+      seed.entityId,
+      id,
+      seed.filename,
+    );
+    await uploadObject(storageKey, Buffer.from(seed.content), seed.contentType);
+    await tx
+      .insertInto('attachments')
+      .values({
+        id,
+        organization_id: seed.organizationId,
+        entity_type: seed.entityType,
+        entity_id: seed.entityId,
+        kind: seed.kind,
+        filename: seed.filename,
+        content_type: seed.contentType,
+        size_bytes: Buffer.byteLength(seed.content),
+        storage_key: storageKey,
+        uploaded_by: realUser.id,
+      })
+      .execute();
+  }
+  logger.info(`Seeded ${seeds.length} attachments`);
+}
+
 export async function seedTestData(tx: Tx): Promise<void> {
   const realUser = await tx.selectFrom('users').selectAll().executeTakeFirstOrThrow();
   const firstOrganization = await tx
@@ -2048,6 +2108,10 @@ export async function seedTestData(tx: Tx): Promise<void> {
     new Date(Date.UTC(prevYear, prevMonth, 10)),
     new Date(Date.UTC(prevYear, prevMonth, 12)),
   );
+
+  // Attachments: only seeded when S3 object storage is configured, since the
+  // blobs themselves live in the bucket. Uploads tiny placeholder files.
+  await seedAttachments(tx, realUser, firstOrganization.id);
 
   logger.info('Test data seeded successfully:');
   for (const table of SUMMARY_TABLES) {

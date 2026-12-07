@@ -15,6 +15,7 @@ import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { useGetCurrentUserQuery } from '../../api/index.js';
 import { useAppDispatch } from '../../hooks/redux.js';
 import { logout } from '../../store/session.js';
+import { UserAvatar } from '../Attachments/index.js';
 import OrganizationSelector from '../OrganizationSelector/OrganizationSelector.js';
 
 interface NavItem {
@@ -199,7 +200,10 @@ function NavBar() {
               <Menu.Target>
                 <Tooltip label={t('nav.openSettings')}>
                   <ActionIcon variant="subtle" radius="xl">
-                    <Avatar alt={currentUser?.name ?? t('nav.userAvatar')} radius="xl" />
+                    {currentUser && (
+                      <UserAvatar userId={currentUser.id} name={currentUser.name} size={32} />
+                    )}
+                    {!currentUser && <Avatar alt={t('nav.userAvatar')} radius="xl" />}
                   </ActionIcon>
                 </Tooltip>
               </Menu.Target>

@@ -528,5 +528,19 @@
     "phoneNumberInvalid": "Puhelinnumeron on sisällettävä maatunnus (esim. +358401234567)",
     "defaultTimezoneRequired": "Oletusaikavyöhyke on pakollinen",
     "defaultTimezoneTooLong": "Oletusaikavyöhykkeen saa olla enintään 64 merkkiä"
+  },
+  "attachments": {
+    "title": "Liitteet",
+    "empty": "Ei vielä liitteitä.",
+    "upload": "Lataa tiedosto",
+    "uploading": "Ladataan...",
+    "delete": "Poista",
+    "download": "Lataa",
+    "demoReadOnly": "Liitteet ovat demossa vain lukutilassa.",
+    "profilePicture": "Profiilikuva",
+    "changeProfilePicture": "Vaihda profiilikuva",
+    "removeProfilePicture": "Poista profiilikuva",
+    "noProfilePicture": "Profiilikuvaa ei ole asetettu",
+    "loadFailed": "Liitteitä ei voitu ladata. Palvelin voi olla tavoittamattomissa. Yritä myöhemmin uudelleen."
   }
 }

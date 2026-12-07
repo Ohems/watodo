@@ -1,6 +1,5 @@
 import {
   Alert,
-  Avatar,
   Badge,
   Box,
   Button,
@@ -32,6 +31,7 @@ import {
   useUpdateUserCertificationMutation,
   useUpdateUserWorkRoleMutation,
 } from '../../api/index.js';
+import { UserAvatar } from '../../components/Attachments/index.js';
 import DateField from '../../components/DateField/index.js';
 import { EventAssignmentsCard } from '../../components/EventAssignmentsCard/index.js';
 import { QueryError } from '../../components/QueryState/index.js';
@@ -246,9 +246,7 @@ function OrgUserProfilePage() {
     <Box p="md" maw={800} mx="auto">
       <Paper shadow="sm" p="lg" mb="lg">
         <Group gap="md" mb="lg">
-          <Avatar size={80} radius="xl" color="blue">
-            {user.name.charAt(0).toUpperCase()}
-          </Avatar>
+          <UserAvatar userId={user.id} name={user.name} size={80} color="blue" />
           <Title order={3}>{user.name}</Title>
         </Group>
 

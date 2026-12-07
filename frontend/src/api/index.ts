@@ -5,6 +5,7 @@
  * everything so existing imports from `api/index.js` keep working.
  */
 
+export * from './attachments.js';
 export * from './auth.js';
 export {
   api,

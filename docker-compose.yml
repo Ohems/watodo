@@ -17,6 +17,34 @@ services:
     volumes:
       - redis_data:/data
 
+  # S3-compatible object storage for attachments and profile pictures. Opt-in
+  # via the "garage" profile so plain `docker compose up -d` still only starts
+  # PostgreSQL and Redis: `docker compose --profile garage up -d` (or
+  # `docker compose up -d watodo-garage`) also starts Garage. The S3_* values
+  # from .env are passed through as the default access key and bucket, so the
+  # app and Garage always agree on credentials:
+  #   S3_ENDPOINT=http://localhost:3900, S3_FORCE_PATH_STYLE=true
+  watodo-garage:
+    image: dxflrs/garage:v2.6.0
+    profiles:
+      - garage
+    ports:
+      - "3900:3900" # S3 API
+      - "127.0.0.1:3901:3901" # RPC (internal)
+      - "127.0.0.1:3902:3902" # S3 web (bucket websites)
+      - "127.0.0.1:3903:3903" # admin API
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    environment:
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY_ID:-}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-}
+    command: /garage server --single-node --default-bucket
+
 volumes:
   postgres_data:
   redis_data:
+  garage_meta:
+  garage_data:

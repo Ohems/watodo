@@ -528,5 +528,19 @@
     "phoneNumberInvalid": "Phone number must include the country code (e.g. +358401234567)",
     "defaultTimezoneRequired": "Default timezone is required",
     "defaultTimezoneTooLong": "Default timezone must be at most 64 characters"
+  },
+  "attachments": {
+    "title": "Attachments",
+    "empty": "No attachments yet.",
+    "upload": "Upload file",
+    "uploading": "Uploading...",
+    "delete": "Delete",
+    "download": "Download",
+    "demoReadOnly": "Attachments are read-only in demo mode.",
+    "profilePicture": "Profile picture",
+    "changeProfilePicture": "Change profile picture",
+    "removeProfilePicture": "Remove profile picture",
+    "noProfilePicture": "No profile picture set",
+    "loadFailed": "The attachments could not be loaded. The server may be unreachable or down. Please try again later."
   }
 }

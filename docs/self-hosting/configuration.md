@@ -88,6 +88,27 @@ organization name badges (on events, notifications, etc.) are hidden in the UI.
 |----------|---------|-------------|
 | `MULTI_ORG` | `false` | Set to `true` to enable multi-organization mode and show the organization selector and organization name badges |
 
+## Object storage (optional)
+
+Attachments (on organizations, teams, events, event occurrences, users and work
+roles) and profile pictures are stored in S3-compatible object storage (AWS S3,
+RustFS, Garage, MinIO, ...). When the variables below are unset, the attachment
+features are hidden from the UI. In demo mode they stay visible but read-only.
+Profile pictures are additionally scaled server-side: a square, center-cropped
+256x256 WebP thumbnail is generated at upload and served to clients, so large
+uploads do not translate into large downloads in the UI (the original is kept
+in the bucket).
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `S3_ENDPOINT` | unset | Base URL of the S3 service, e.g. `https://s3.example.com` or `http://localhost:9000` |
+| `S3_REGION` | `us-east-1` | Bucket region. Must match the region the S3 service signs with: the SigV4 credential scope includes the region, so a mismatch is rejected with `AuthorizationHeaderMalformed`. Garage's default region is `garage` (set `s3_region` in its config to change it) |
+| `S3_BUCKET` | unset | Bucket name |
+| `S3_ACCESS_KEY_ID` | unset | Access key id |
+| `S3_SECRET_ACCESS_KEY` | unset | Secret access key |
+| `S3_FORCE_PATH_STYLE` | `false` | Set to `true` for path-style addressing (`endpoint/bucket/key`), required by RustFS/Garage/MinIO |
+| `S3_MAX_UPLOAD_BYTES` | `10485760` | Max size of a single uploaded attachment (10 MiB) |
+
 ## Demo mode (optional)
 
 Set `DEMO_MODE=true` to run the instance as a public demo: it uses an in-process

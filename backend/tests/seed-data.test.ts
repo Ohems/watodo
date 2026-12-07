@@ -67,6 +67,8 @@ describe('seed-data script', () => {
       event_info_slots: 19,
       event_comments: 10,
       absences: 3,
+      // Object storage is not configured in tests, so no attachments are seeded.
+      attachments: 0,
     };
 
     for (const [table, expectedCount] of Object.entries(expected)) {

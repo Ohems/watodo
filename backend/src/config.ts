@@ -51,6 +51,20 @@ export const config = {
   smtpSecure: process.env.SMTP_SECURE === 'true',
   smtpUser: process.env.SMTP_USER ?? '',
   smtpPass: process.env.SMTP_PASS ?? '',
+  // S3-compatible object storage (AWS S3, RustFS, Garage, MinIO, ...) used
+  // for attachments and profile pictures. Storage stays disabled while any of
+  // the required values is empty; the frontend then hides all attachment UI.
+  s3Endpoint: process.env.S3_ENDPOINT ?? '',
+  s3Region: process.env.S3_REGION ?? 'us-east-1',
+  s3Bucket: process.env.S3_BUCKET ?? '',
+  s3AccessKeyId: process.env.S3_ACCESS_KEY_ID ?? '',
+  s3SecretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '',
+  // Path-style addressing (https://endpoint/bucket/key) is required by
+  // RustFS/Garage/MinIO and most self-hosted servers; AWS S3 uses virtual-host
+  // style by default.
+  s3ForcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
+  // Max size of a single uploaded attachment.
+  s3MaxUploadBytes: Number.parseInt(process.env.S3_MAX_UPLOAD_BYTES ?? '10485760', 10),
   // Multi-organization mode. Most deployments serve a single organization;
   // the default (MULTI_ORG unset or 'false') is single-org mode, where the
   // frontend hides the organization selector and organization name badges.
@@ -71,6 +85,12 @@ export const config = {
   // X-Forwarded-For. When unset, no proxy is trusted (rate-limit key is the
   // direct peer address, which cannot be spoofed).
   trustedProxyIps: process.env.TRUSTED_PROXY_IPS ?? '',
+  // True when all required S3 settings are present and object storage is usable.
+  s3Configured:
+    (process.env.S3_ENDPOINT ?? '') !== '' &&
+    (process.env.S3_BUCKET ?? '') !== '' &&
+    (process.env.S3_ACCESS_KEY_ID ?? '') !== '' &&
+    (process.env.S3_SECRET_ACCESS_KEY ?? '') !== '',
 } as const;
 
 export type Config = typeof config;

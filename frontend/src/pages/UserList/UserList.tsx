@@ -3,6 +3,7 @@ import { IconUserPlus } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { getApiErrorMessage, useGetUsersQuery } from '../../api/index.js';
+import { UserAvatar } from '../../components/Attachments/index.js';
 import UserCard from '../../components/UserCard/UserCard.js';
 
 function UserList() {
@@ -38,6 +39,7 @@ function UserList() {
         </UserCard>
         {users.map(user => (
           <UserCard key={user.id} onClick={() => navigate(`/users/${user.id}`)}>
+            <UserAvatar userId={user.id} name={user.name} size={48} />
             <Text size="sm" fw={500}>
               {user.name}
             </Text>

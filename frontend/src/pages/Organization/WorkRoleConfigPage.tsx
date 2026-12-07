@@ -27,6 +27,7 @@ import {
   useRemoveCertificationFromWorkRoleMutation,
   useUpdateWorkRoleMutation,
 } from '../../api/index.js';
+import { AttachmentsSection } from '../../components/Attachments/index.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
 import { selectActiveOrganizationId } from '../../store/organization-slice.js';
@@ -264,6 +265,15 @@ function WorkRoleConfigPage() {
           </Stack>
         )}
       </Paper>
+
+      {activeOrganizationId && workRoleId && (
+        <AttachmentsSection
+          organizationId={activeOrganizationId}
+          entityType="work_role"
+          entityId={workRoleId}
+          canManage={canWrite}
+        />
+      )}
     </Box>
   );
 }

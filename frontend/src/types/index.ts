@@ -13,6 +13,33 @@ export type TimeFormat = '24h' | '12h';
 export interface InstanceConfig {
   /** True when the instance serves multiple organizations (MULTI_ORG=true). */
   multiOrg: boolean;
+  /** True when S3 object storage is configured; attachment UI is hidden otherwise. */
+  attachmentsEnabled: boolean;
+  /** True in demo mode; attachment UI is visible but uploads are blocked. */
+  demoMode: boolean;
+}
+
+/** What an attachment is attached to. Event occurrence ids are numeric strings. */
+export type AttachmentEntityType =
+  | 'organization'
+  | 'team'
+  | 'event_series'
+  | 'event_occurrence'
+  | 'user'
+  | 'work_role';
+
+/** Attachment as served by the API. */
+export interface Attachment {
+  id: string;
+  organizationId: string | null;
+  entityType: AttachmentEntityType;
+  entityId: string;
+  kind: 'file' | 'avatar';
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedBy: string;
+  createdAt: string;
 }
 
 export interface User {

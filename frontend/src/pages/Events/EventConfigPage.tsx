@@ -46,6 +46,7 @@ import {
   useUpdateEventSeriesMutation,
   useUpdateEventWorkRoleMutation,
 } from '../../api/index.js';
+import { AttachmentsSection } from '../../components/Attachments/index.js';
 import { BookingConflictsAlert } from '../../components/BookingConflictsAlert/index.js';
 import EventSeriesDialog from '../../components/EventSeriesDialog/EventSeriesDialog.js';
 import { QueryError } from '../../components/QueryState/index.js';
@@ -834,6 +835,15 @@ function EventConfigPage() {
           {t('events.backToList')}
         </Button>
       </Box>
+
+      {activeOrganizationId && (
+        <AttachmentsSection
+          organizationId={activeOrganizationId}
+          entityType="event_series"
+          entityId={String(series.id)}
+          canManage={canWrite}
+        />
+      )}
 
       <EventSeriesDialog
         open={cloneOpen}

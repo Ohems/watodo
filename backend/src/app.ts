@@ -1,6 +1,7 @@
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -56,6 +57,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(cookie);
+
+  // Multipart parsing for attachment uploads. The file size cap matches the
+  // configured max attachment size so oversized uploads are rejected while
+  // streaming to memory.
+  await app.register(multipart, {
+    limits: { files: 1, fileSize: config.s3MaxUploadBytes },
+  });
 
   await app.register(swagger, {
     openapi: {

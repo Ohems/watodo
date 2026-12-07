@@ -1,9 +1,9 @@
-import { Avatar } from '@mantine/core';
 import { skipToken } from '@reduxjs/toolkit/query/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useGetOrganizationUsersQuery } from '../../api/index.js';
+import { UserAvatar } from '../../components/Attachments/index.js';
 import DataTable, { type DataTableColumn } from '../../components/DataTable/DataTable.js';
 import { useAppSelector } from '../../hooks/redux.js';
 import {
@@ -43,11 +43,7 @@ function OrgUsersPage() {
     {
       key: 'avatar',
       label: t('orgUsers.profilePicture'),
-      render: item => (
-        <Avatar size="sm" radius="xl" color="blue">
-          {item.name.charAt(0).toUpperCase()}
-        </Avatar>
-      ),
+      render: item => <UserAvatar userId={item.id} name={item.name} size="sm" color="blue" />,
     },
     {
       key: 'name',

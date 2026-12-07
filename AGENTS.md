@@ -22,6 +22,7 @@ monorepo with two npm workspaces:
 
 ```sh
 docker compose up -d       # start PostgreSQL and Redis (development only)
+docker compose --profile garage up -d watodo-garage # also start Garage (S3) for attachments
 npm install                # install all workspace dependencies
 cp .env.sample .env       # configure environment
 cp .env.sample backend/.env # backend commands run with cwd=backend/ and load .env from there
@@ -703,6 +704,12 @@ Key ones:
 ## Rules and Constraints
 
 - Always run `npm run check:fix` and `npm run test` before finishing work.
+- Documentation placement: the files under `docs/` build the published self-hosting
+  documentation site (VitePress, deployed to GitHub Pages), so they must only contain
+  self-hosting/production content (env vars for a deployed instance, Docker deployment,
+  OAuth redirect URIs, etc.). Local development guides (e.g. the bundled Garage compose
+  service) belong in `README.md` or a document linked from it, not in `docs/`. Config
+  comments in `.env.sample` are fine for local development setup notes.
 - When you add a feature that persists data, update `backend/scripts/seed-data.ts` (run with
   `npm run seed:data -w backend`) so the generated test data covers the new feature. The script
   generates semi-realistic test data for both organizations, mock users, roles, teams (with leaders, work role and event series assignments), calendars,

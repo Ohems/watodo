@@ -370,6 +370,36 @@ export interface EventComments {
   updated_at: Generated<Date>;
 }
 
+/** What an attachment is attached to. Event occurrence ids are numeric but stored as text. */
+export type AttachmentEntityType =
+  | 'organization'
+  | 'team'
+  | 'event_series'
+  | 'event_occurrence'
+  | 'user'
+  | 'work_role';
+
+/** 'file' = regular attachment, 'avatar' = profile picture (one per user). */
+export type AttachmentKind = 'file' | 'avatar';
+
+export interface Attachments {
+  id: Generated<string>;
+  /** The organization of the attached entity; NULL only for user avatars. */
+  organization_id: string | null;
+  entity_type: AttachmentEntityType;
+  entity_id: string;
+  kind: Generated<AttachmentKind>;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  /** Object key in the S3 bucket. */
+  storage_key: string;
+  /** For avatars: object key of the scaled-down thumbnail (NULL otherwise). */
+  thumbnail_key: string | null;
+  uploaded_by: string;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   users: Users;
   auth_accounts: AuthAccounts;
@@ -403,6 +433,7 @@ export interface Database {
   event_work_role_assignments: EventWorkRoleAssignments;
   event_info_slots: EventInfoSlots;
   event_comments: EventComments;
+  attachments: Attachments;
 }
 
 export type User = Selectable<Users>;
@@ -507,3 +538,6 @@ export type EventInfoSlotUpdate = Updateable<EventInfoSlots>;
 export type EventComment = Selectable<EventComments>;
 export type NewEventComment = Insertable<EventComments>;
 export type EventCommentUpdate = Updateable<EventComments>;
+
+export type Attachment = Selectable<Attachments>;
+export type NewAttachment = Insertable<Attachments>;

@@ -703,9 +703,53 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
   pgm.createIndex('teams', 'organization_id');
   pgm.createIndex('teams', 'team_leader_id');
   pgm.createIndex('event_series', 'title');
+
+  // Attachments stored in S3-compatible object storage. The metadata lives
+  // here; the blob itself lives in the configured bucket under storage_key.
+  pgm.createTable('attachments', {
+    id: { type: 'uuid', primaryKey: true, default: pgm.func('gen_random_uuid()') },
+    // The organization the attached entity belongs to. NULL only for user
+    // avatars (kind = 'avatar'), which are global to the user, not to an org.
+    organization_id: { type: 'uuid', references: 'organizations', onDelete: 'CASCADE' },
+    // What the attachment is attached to: organization | team | event_series
+    // | event_occurrence | user | work_role. event_occurrence ids are numeric.
+    entity_type: { type: 'text', notNull: true },
+    entity_id: { type: 'text', notNull: true },
+    // 'file' = regular attachment, 'avatar' = profile picture (one per user).
+    kind: { type: 'text', notNull: true, default: 'file' },
+    filename: { type: 'text', notNull: true },
+    content_type: { type: 'text', notNull: true },
+    size_bytes: { type: 'integer', notNull: true },
+    // Object key in the S3 bucket.
+    storage_key: { type: 'text', notNull: true, unique: true },
+    // For avatars: object key of the scaled-down thumbnail served to clients
+    // (NULL for regular files and when thumbnailing failed).
+    thumbnail_key: { type: 'text' },
+    uploaded_by: { type: 'uuid', notNull: true, references: 'users', onDelete: 'CASCADE' },
+    created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
+  });
+  pgm.addConstraint(
+    'attachments',
+    'attachments_entity_type_check',
+    "CHECK (entity_type IN ('organization', 'team', 'event_series', 'event_occurrence', 'user', 'work_role'))",
+  );
+  pgm.addConstraint('attachments', 'attachments_kind_check', "CHECK (kind IN ('file', 'avatar'))");
+  pgm.addConstraint(
+    'attachments',
+    'attachments_org_for_non_user_check',
+    "CHECK (organization_id IS NOT NULL OR entity_type = 'user')",
+  );
+  // At most one avatar per user.
+  pgm.createIndex('attachments', ['entity_id'], {
+    name: 'attachments_user_avatar_unique',
+    unique: true,
+    where: "kind = 'avatar' AND entity_type = 'user'",
+  });
+  pgm.createIndex('attachments', ['organization_id', 'entity_type', 'entity_id']);
 }
 
 export async function down(pgm: MigrationBuilder): Promise<void> {
+  pgm.dropTable('attachments');
   pgm.dropTable('event_comments');
   pgm.dropTable('event_info_slots');
   pgm.dropTable('event_work_role_assignments');

@@ -54,6 +54,7 @@ import {
   useUpdateOccurrenceWorkRoleMutation,
 } from '../../api/index.js';
 import { AssignUserModal } from '../../components/AssignUserModal/index.js';
+import { AttachmentsSection } from '../../components/Attachments/index.js';
 import { BookingConflictsAlert } from '../../components/BookingConflictsAlert/index.js';
 import DateTimeField from '../../components/DateTimeField/index.js';
 import EventSeriesDialog from '../../components/EventSeriesDialog/EventSeriesDialog.js';
@@ -876,6 +877,15 @@ function EventOccurrencePage() {
           </Stack>
         </Card>
       </Stack>
+
+      {occurrence.occurrenceId !== null && eventOrganizationId && (
+        <AttachmentsSection
+          organizationId={eventOrganizationId}
+          entityType="event_occurrence"
+          entityId={String(occurrence.occurrenceId)}
+          canManage={canWrite}
+        />
+      )}
 
       {/* Cancel confirmation (this occurrence only, or this and all following) */}
       <Modal

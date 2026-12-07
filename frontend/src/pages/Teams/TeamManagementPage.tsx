@@ -38,6 +38,7 @@ import {
   useUpdateTeamMemberMutation,
   useUpdateTeamMutation,
 } from '../../api/index.js';
+import { AttachmentsSection } from '../../components/Attachments/index.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
 import { selectActiveOrganizationId } from '../../store/organization-slice.js';
@@ -452,6 +453,15 @@ function TeamManagementPage() {
             </Table.Tbody>
           </Table>
         </Paper>
+
+        {activeOrganizationId && teamId && (
+          <AttachmentsSection
+            organizationId={activeOrganizationId}
+            entityType="team"
+            entityId={teamId}
+            canManage={canManageTeam}
+          />
+        )}
 
         <Box mt="lg">
           <Button variant="subtle" onClick={() => navigate('/teams')}>

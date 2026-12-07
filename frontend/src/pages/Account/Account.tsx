@@ -24,6 +24,7 @@ import {
   useUnlinkAuthAccountMutation,
   useUpdateCurrentUserMutation,
 } from '../../api/index.js';
+import { ProfilePicture } from '../../components/Attachments/index.js';
 import EditField from '../../components/EditField/EditField.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppDispatch } from '../../hooks/redux.js';
@@ -273,6 +274,14 @@ function AccountPage() {
         <Title order={5} mb="md">
           {t('account.personalInfo')}
         </Title>
+        {currentUser && (
+          <Box mb="md">
+            <Text size="sm" fw={500} c="dimmed" mb={4}>
+              {t('attachments.profilePicture')}
+            </Text>
+            <ProfilePicture userId={currentUser.id} name={currentUser.name} canEdit />
+          </Box>
+        )}
         <Stack gap="md">
           <Box>
             <Text size="sm" fw={500} c={fieldErrors.name ? 'red' : 'dimmed'} mb={4}>
