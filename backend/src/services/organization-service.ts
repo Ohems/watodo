@@ -134,8 +134,26 @@ export interface OrganizationUserResponse {
   createdAt: string;
 }
 
+export interface OrganizationUserWorkRole {
+  id: number;
+  workRoleId: number;
+  name: string;
+  isQualified: boolean;
+}
+
+export interface OrganizationUserTeam {
+  id: string;
+  name: string;
+  isManager: boolean;
+}
+
+export interface OrganizationUserListItem extends OrganizationUserResponse {
+  workRoles: OrganizationUserWorkRole[];
+  teams: OrganizationUserTeam[];
+}
+
 export interface PaginatedOrgUsers {
-  items: OrganizationUserResponse[];
+  items: OrganizationUserListItem[];
   total: number;
   page: number;
   limit: number;
@@ -153,6 +171,71 @@ function serializeOrganizationUser(user: User): OrganizationUserResponse {
     state: user.state,
     createdAt: user.created_at.toISOString(),
   };
+}
+
+/**
+ * Fetches the work roles and teams of the given users within one organization,
+ * grouped by user ID. Work roles and teams of other organizations are excluded.
+ */
+async function getWorkRolesAndTeamsByUser(
+  organizationId: string,
+  userIds: string[],
+): Promise<{
+  workRolesByUser: Map<string, OrganizationUserWorkRole[]>;
+  teamsByUser: Map<string, OrganizationUserTeam[]>;
+}> {
+  const workRolesByUser = new Map<string, OrganizationUserWorkRole[]>();
+  const teamsByUser = new Map<string, OrganizationUserTeam[]>();
+  if (userIds.length === 0) {
+    return { workRolesByUser, teamsByUser };
+  }
+
+  const [workRoleRows, teamRows] = await Promise.all([
+    db
+      .selectFrom('user_work_roles')
+      .innerJoin('work_roles', 'work_roles.id', 'user_work_roles.work_role_id')
+      .select([
+        'user_work_roles.id',
+        'user_work_roles.user_id',
+        'user_work_roles.work_role_id',
+        'user_work_roles.is_qualified',
+        'work_roles.name as work_role_name',
+      ])
+      .where('user_work_roles.user_id', 'in', userIds)
+      .where('work_roles.organization_id', '=', organizationId)
+      .orderBy('work_roles.name', 'asc')
+      .execute(),
+    db
+      .selectFrom('team_members')
+      .innerJoin('teams', 'teams.id', 'team_members.team_id')
+      .select([
+        'team_members.user_id',
+        'teams.id as team_id',
+        'teams.name as team_name',
+        'team_members.is_manager',
+      ])
+      .where('team_members.user_id', 'in', userIds)
+      .where('teams.organization_id', '=', organizationId)
+      .orderBy('teams.name', 'asc')
+      .execute(),
+  ]);
+
+  for (const row of workRoleRows) {
+    const list = workRolesByUser.get(row.user_id) ?? [];
+    list.push({
+      id: row.id,
+      workRoleId: row.work_role_id,
+      name: row.work_role_name,
+      isQualified: row.is_qualified,
+    });
+    workRolesByUser.set(row.user_id, list);
+  }
+  for (const row of teamRows) {
+    const list = teamsByUser.get(row.user_id) ?? [];
+    list.push({ id: row.team_id, name: row.team_name, isManager: row.is_manager });
+    teamsByUser.set(row.user_id, list);
+  }
+  return { workRolesByUser, teamsByUser };
 }
 
 /**
@@ -195,8 +278,17 @@ export async function listOrganizationUsers(
     countQuery.executeTakeFirstOrThrow(),
   ]);
 
+  const { workRolesByUser, teamsByUser } = await getWorkRolesAndTeamsByUser(
+    organizationId,
+    rows.map(row => row.id),
+  );
+
   return {
-    items: rows.map(serializeOrganizationUser),
+    items: rows.map(user => ({
+      ...serializeOrganizationUser(user),
+      workRoles: workRolesByUser.get(user.id) ?? [],
+      teams: teamsByUser.get(user.id) ?? [],
+    })),
     total: Number(countRow.count),
     page,
     limit,
@@ -228,4 +320,89 @@ export async function getOrganizationUser(
   }
 
   return serializeOrganizationUser(user);
+}
+
+// --- Pending users and membership management ---
+
+export interface PendingUser {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
+/**
+ * Lists users that have no organization membership yet (waiting for admin
+ * approval), most recent first.
+ * @returns The pending users.
+ */
+export async function listPendingUsers(): Promise<PendingUser[]> {
+  logger.trace('organizationService.listPendingUsers');
+  const rows = await db
+    .selectFrom('users')
+    .leftJoin('user_organizations', 'user_organizations.user_id', 'users.id')
+    .select(['users.id', 'users.name', 'users.email', 'users.created_at'])
+    .where('user_organizations.id', 'is', null)
+    .where('users.state', '=', 'active')
+    .orderBy('users.created_at', 'desc')
+    .execute();
+  return rows.map(row => ({
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    createdAt: row.created_at.toISOString(),
+  }));
+}
+
+/**
+ * Adds an existing user to an organization. Used to approve pending users.
+ * @param organizationId - The organization ID.
+ * @param userId - The user ID to add.
+ */
+export async function addMemberToOrganization(
+  organizationId: string,
+  userId: string,
+): Promise<void> {
+  logger.trace('organizationService.addMemberToOrganization');
+  const organization = await db
+    .selectFrom('organizations')
+    .select('id')
+    .where('id', '=', organizationId)
+    .executeTakeFirst();
+  if (!organization) {
+    throw notFound(`Organization ${organizationId} not found!`);
+  }
+  const user = await db
+    .selectFrom('users')
+    .select('id')
+    .where('id', '=', userId)
+    .executeTakeFirst();
+  if (!user) {
+    throw notFound(`User ${userId} not found!`);
+  }
+  await db
+    .insertInto('user_organizations')
+    .values({ user_id: userId, organization_id: organizationId })
+    .onConflict(oc => oc.doNothing())
+    .execute();
+}
+
+/**
+ * Removes a user from an organization.
+ * @param organizationId - The organization ID.
+ * @param userId - The user ID to remove.
+ */
+export async function removeMemberFromOrganization(
+  organizationId: string,
+  userId: string,
+): Promise<void> {
+  logger.trace('organizationService.removeMemberFromOrganization');
+  const result = await db
+    .deleteFrom('user_organizations')
+    .where('user_id', '=', userId)
+    .where('organization_id', '=', organizationId)
+    .executeTakeFirst();
+  if (result.numDeletedRows === 0n) {
+    throw notFound(`User ${userId} is not a member of organization ${organizationId}!`);
+  }
 }

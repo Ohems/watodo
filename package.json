@@ -29,6 +29,7 @@
     "test:frontend": "npm run test -w frontend",
     "test:frontend:unit": "npm run test:unit -w frontend",
     "test:frontend:e2e": "npm run test:e2e -w frontend",
+    "test:frontend:e2e:screenshots": "npm run test:e2e:screenshots -w frontend",
     "test:all": "npm run test --workspaces --if-present && npm run test:e2e -w frontend",
     "lint": "npm run lint --workspaces --if-present",
     "lint:fix": "npm run lint:fix --workspaces --if-present",

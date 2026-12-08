@@ -84,6 +84,17 @@ export const usersApi = api.injectEndpoints({
       }),
       invalidatesTags: ['Absence', 'UserList'],
     }),
+
+    // --- Personal iCalendar feed token (account settings) ---
+
+    getCalendarFeedToken: build.query<{ calendarFeedToken: string }, void>({
+      query: () => '/api/v1/users/@me/calendar-feed-token',
+      providesTags: ['CalendarFeedToken'],
+    }),
+    rotateCalendarFeedToken: build.mutation<{ calendarFeedToken: string }, void>({
+      query: () => ({ url: '/api/v1/users/@me/calendar-feed-token/rotate', method: 'POST' }),
+      invalidatesTags: ['CalendarFeedToken'],
+    }),
   }),
 });
 
@@ -102,4 +113,6 @@ export const {
   useCreateAbsenceMutation,
   useUpdateAbsenceMutation,
   useDeleteAbsenceMutation,
+  useGetCalendarFeedTokenQuery,
+  useRotateCalendarFeedTokenMutation,
 } = usersApi;

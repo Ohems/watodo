@@ -80,11 +80,10 @@ describe('Schemas', () => {
   });
 
   describe('roleAssignmentSchema', () => {
-    it('should accept an assignment with scopes', () => {
+    it('should accept an assignment with a team scope', () => {
       const result = roleAssignmentSchema.safeParse({
         userId: '123e4567-e89b-42d3-a456-426614174000',
         teamId: '123e4567-e89b-42d3-a456-426614174001',
-        eventTypeId: 3,
       });
       expect(result.success).toBe(true);
     });

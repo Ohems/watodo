@@ -23,6 +23,7 @@ export default defineConfig({
   themeConfig: {
     logo: '/logo.svg',
     nav: [
+      { text: 'Screenshots', link: '/screenshots' },
       { text: 'Self-hosting', link: '/self-hosting/' },
       { text: 'Admin guide', link: '/admin-guide/' },
       {
@@ -40,6 +41,7 @@ export default defineConfig({
             { text: 'Running with Docker', link: '/self-hosting/docker' },
             { text: 'Configuration', link: '/self-hosting/configuration' },
             { text: 'OAuth login providers', link: '/self-hosting/oauth-providers' },
+            { text: 'Demo mode', link: '/self-hosting/demo-mode' },
             { text: 'Production deployment', link: '/self-hosting/production' },
           ],
         },

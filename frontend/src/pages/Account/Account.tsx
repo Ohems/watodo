@@ -24,6 +24,7 @@ import {
   useUnlinkAuthAccountMutation,
   useUpdateCurrentUserMutation,
 } from '../../api/index.js';
+import { ProfilePicture } from '../../components/Attachments/index.js';
 import EditField from '../../components/EditField/EditField.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppDispatch } from '../../hooks/redux.js';
@@ -38,6 +39,7 @@ import type {
   WeekStart,
 } from '../../types/index.js';
 import { validateUserSelfUpdate } from '../../validation.js';
+import CalendarFeedCard from './CalendarFeedCard.js';
 import NotificationSettingsCard from './NotificationSettingsCard.js';
 
 /** Week start options offered in the preferences. */
@@ -272,6 +274,14 @@ function AccountPage() {
         <Title order={5} mb="md">
           {t('account.personalInfo')}
         </Title>
+        {currentUser && (
+          <Box mb="md">
+            <Text size="sm" fw={500} c="dimmed" mb={4}>
+              {t('attachments.profilePicture')}
+            </Text>
+            <ProfilePicture userId={currentUser.id} name={currentUser.name} canEdit />
+          </Box>
+        )}
         <Stack gap="md">
           <Box>
             <Text size="sm" fw={500} c={fieldErrors.name ? 'red' : 'dimmed'} mb={4}>
@@ -415,6 +425,8 @@ function AccountPage() {
       </Paper>
 
       <NotificationSettingsCard />
+
+      <CalendarFeedCard />
 
       <Paper shadow="sm" p="lg" mt="lg">
         <Title order={5} mb="md">

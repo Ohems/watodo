@@ -25,10 +25,6 @@ features:
     details: Organizations, roles and permissions, teams, sites and rooms, work roles, event staffing and notifications.
     link: /admin-guide/
     icon: 🧑‍💻
-  - title: AI-friendly documentation
-    details: Every page is static HTML, and the complete docs are also published as Markdown (llms.txt) for AI assistants.
-    link: /llms.txt
-    icon: 🤖
 ---
 
 ## Using these docs with AI assistants

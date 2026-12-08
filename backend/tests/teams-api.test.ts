@@ -30,7 +30,6 @@ interface Seed {
   managerToken: string;
   plainMemberId: string;
   plainMemberToken: string;
-  eventTypeId: number;
   eventSeriesId: number;
   otherEventSeriesId: number;
   workRoleId: number;
@@ -75,11 +74,6 @@ async function seed(): Promise<Seed> {
 
   const calendarId = await createCalendar(organizationId, 'Main Calendar');
   const otherCalendarId = await createCalendar(otherOrganizationId, 'Other Calendar');
-  const eventType = await db
-    .insertInto('event_types')
-    .values({ name: 'Weekly Meeting', calendar_id: calendarId })
-    .returning('id')
-    .executeTakeFirstOrThrow();
   const eventSeries = await db
     .insertInto('event_series')
     .values({
@@ -128,7 +122,6 @@ async function seed(): Promise<Seed> {
     managerToken: manager.token,
     plainMemberId: plainMember.id,
     plainMemberToken: plainMember.token,
-    eventTypeId: eventType.id,
     eventSeriesId: eventSeries.id,
     otherEventSeriesId: otherEventSeries.id,
     workRoleId: workRole.id,
@@ -600,56 +593,6 @@ describe('Teams API', () => {
       const plain = members.find((m: { userId: string }) => m.userId === seedData.plainMemberId);
       expect(manager.isManager).toBe(true);
       expect(plain.isManager).toBe(false);
-    });
-  });
-});
-
-describe('Event Types API', () => {
-  let app: FastifyInstance;
-  let seedData: Seed;
-
-  beforeAll(async () => {
-    app = await buildApp();
-    await app.ready();
-  });
-
-  beforeEach(async () => {
-    await resetDatabase();
-    seedData = await seed();
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-
-  describe('GET /api/v1/organizations/:organizationId/event-types', () => {
-    it('lists only the event types of the organization', async () => {
-      const response = await app.inject({
-        method: 'GET',
-        url: `/api/v1/organizations/${seedData.organizationId}/event-types`,
-        headers: auth(seedData.readerToken),
-      });
-
-      expect(response.statusCode).toBe(200);
-      const body = response.json();
-      expect(body).toHaveLength(1);
-      expect(body[0].id).toBe(seedData.eventTypeId);
-      expect(body[0].name).toBe('Weekly Meeting');
-    });
-
-    it('denies access without events:read', async () => {
-      const nobody = await createUser('Nobody');
-      await addUserToOrganization(nobody.id, seedData.organizationId);
-      const nobodyRoleId = await createRole(seedData.organizationId, 'NoPerms', []);
-      await assignRole(nobody.id, nobodyRoleId);
-
-      const response = await app.inject({
-        method: 'GET',
-        url: `/api/v1/organizations/${seedData.organizationId}/event-types`,
-        headers: auth(nobody.token),
-      });
-
-      expect(response.statusCode).toBe(403);
     });
   });
 });

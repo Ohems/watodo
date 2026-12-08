@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { db } from '../src/database.js';
 import {
   addUserToOrganization,
   assignRole,
@@ -229,6 +230,129 @@ describe('Organizations API', () => {
       });
 
       expect(response.statusCode).toBe(400);
+    });
+  });
+
+  describe('GET /api/v1/organizations/:organizationId/users', () => {
+    it('lists organization users with pagination metadata', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/organizations/${seedData.organizationId}/users`,
+        headers: { 'x-token': seedData.memberToken },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.total).toBe(3);
+      expect(body.items).toHaveLength(3);
+      expect(body.items.map((u: { name: string }) => u.name)).toEqual([
+        'Org Admin',
+        'Org Member',
+        'Org Writer',
+      ]);
+      for (const user of body.items) {
+        expect(user.workRoles).toEqual([]);
+        expect(user.teams).toEqual([]);
+      }
+    });
+
+    it("includes each user's work roles and teams, scoped to the organization", async () => {
+      const workRole = await db
+        .insertInto('work_roles')
+        .values({ name: 'Setup', organization_id: seedData.organizationId })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      const otherWorkRole = await db
+        .insertInto('work_roles')
+        .values({ name: 'Other Org Role', organization_id: seedData.otherOrganizationId })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db
+        .insertInto('user_work_roles')
+        .values({ user_id: seedData.userIds[0], work_role_id: workRole.id, is_qualified: true })
+        .execute();
+      // A work role of another organization must not leak into the list.
+      await db
+        .insertInto('user_work_roles')
+        .values({ user_id: seedData.userIds[0], work_role_id: otherWorkRole.id })
+        .execute();
+
+      const team = await db
+        .insertInto('teams')
+        .values({ name: 'Setup Team', organization_id: seedData.organizationId })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      const otherTeam = await db
+        .insertInto('teams')
+        .values({ name: 'Other Org Team', organization_id: seedData.otherOrganizationId })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db
+        .insertInto('team_members')
+        .values({ team_id: team.id, user_id: seedData.userIds[0], is_manager: true })
+        .execute();
+      await db
+        .insertInto('team_members')
+        .values({ team_id: team.id, user_id: seedData.userIds[2] })
+        .execute();
+      // A team membership in another organization must not leak into the list.
+      await db
+        .insertInto('team_members')
+        .values({ team_id: otherTeam.id, user_id: seedData.userIds[0] })
+        .execute();
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/organizations/${seedData.organizationId}/users`,
+        headers: { 'x-token': seedData.memberToken },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      const admin = body.items.find((u: { id: string }) => u.id === seedData.userIds[0]);
+      const member = body.items.find((u: { id: string }) => u.id === seedData.userIds[2]);
+      const writer = body.items.find((u: { id: string }) => u.id === seedData.userIds[1]);
+
+      expect(admin.workRoles).toEqual([
+        { id: expect.any(Number), workRoleId: workRole.id, name: 'Setup', isQualified: true },
+      ]);
+      expect(admin.teams).toEqual([{ id: team.id, name: 'Setup Team', isManager: true }]);
+      expect(member.teams).toEqual([{ id: team.id, name: 'Setup Team', isManager: false }]);
+      expect(member.workRoles).toEqual([]);
+      expect(writer.workRoles).toEqual([]);
+      expect(writer.teams).toEqual([]);
+    });
+
+    it('applies the search filter', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/organizations/${seedData.organizationId}/users?search=admin`,
+        headers: { 'x-token': seedData.memberToken },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.total).toBe(1);
+      expect(body.items[0].name).toBe('Org Admin');
+    });
+
+    it('requires authentication', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/organizations/${seedData.organizationId}/users`,
+      });
+
+      expect(response.statusCode).toBe(401);
+    });
+
+    it('denies access to a user without organization:read', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/organizations/${seedData.organizationId}/users`,
+        headers: { 'x-token': seedData.outsiderToken },
+      });
+
+      expect(response.statusCode).toBe(403);
     });
   });
 

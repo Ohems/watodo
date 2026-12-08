@@ -4,6 +4,7 @@ import {
   assignUserToWorkRoleHandler,
   bulkAssignUserToWorkRoleHandler,
   cancelOccurrenceHandler,
+  cloneEventSeriesHandler,
   createEventCommentHandler,
   createEventInfoSlotHandler,
   createEventSeriesHandler,
@@ -271,6 +272,13 @@ export async function eventRoutes(app: FastifyInstance): Promise<void> {
     '/api/v1/event-series/:seriesId',
     { preHandler: write },
     deleteEventSeriesHandler,
+  );
+
+  // Clone a series with a new schedule (inherits slots, info slots, teams)
+  app.post<SeriesParams>(
+    '/api/v1/event-series/:seriesId/clone',
+    { preHandler: write },
+    cloneEventSeriesHandler,
   );
 
   // Occurrences of one series within a time range

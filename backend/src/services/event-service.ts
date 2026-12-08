@@ -12,10 +12,12 @@ import type {
 import { badRequest, forbidden, isUniqueViolation, notFound } from '../http-error.js';
 import { createLogger } from '../logger.js';
 import type {
+  CancelOccurrenceInput,
   EventCommentPush,
   EventCommentUpdate,
   EventInfoSlotPush,
   EventInfoSlotUpdate,
+  EventSeriesClone,
   EventSeriesPush,
   EventSeriesUpdate,
   EventWorkRolePush,
@@ -78,8 +80,11 @@ export interface EventSeriesResponse {
   isAllDay: boolean;
   timezone: string;
   isVisible: boolean;
+  isPublic: boolean;
   rrule: string | null;
   recurrence: RecurrenceInput | null;
+  /** The series this one was split from ("this and all following"), if any. */
+  splitFromSeriesId: number | null;
   createdAt: string;
   updatedAt: string;
   /** Booking conflicts detected by this write; only set on write responses. */
@@ -268,8 +273,10 @@ function serializeSeries(series: EventSeries, conflicts?: BookingConflict[]): Ev
     isAllDay: series.is_all_day,
     timezone: series.timezone,
     isVisible: series.is_visible,
+    isPublic: series.is_public,
     rrule: series.rrule,
     recurrence: series.rrule ? recurrenceFromRruleString(series, series.rrule) : null,
+    splitFromSeriesId: series.split_from_series_id ?? null,
     createdAt: series.created_at.toISOString(),
     updatedAt: series.updated_at.toISOString(),
     ...(conflicts !== undefined ? { conflicts } : {}),
@@ -953,6 +960,7 @@ export async function createEventSeries(data: EventSeriesPush): Promise<EventSer
       rrule,
       timezone,
       is_visible: data.isVisible ?? true,
+      is_public: data.isPublic ?? false,
       ...(booking.site_id !== undefined ? { site_id: booking.site_id } : {}),
       ...(booking.room_id !== undefined ? { room_id: booking.room_id } : {}),
       ...(booking.reserve_whole_site !== undefined
@@ -1040,6 +1048,7 @@ export async function updateEventSeries(
         rrule,
         timezone,
         ...(data.isVisible !== undefined ? { is_visible: data.isVisible } : {}),
+        ...(data.isPublic !== undefined ? { is_public: data.isPublic } : {}),
         ...booking,
         updated_at: new Date(),
       })
@@ -1073,7 +1082,10 @@ export async function deleteEventSeries(seriesId: number): Promise<void> {
  * parameters (fields not provided are inherited from the original series and
  * the start defaults to the split occurrence), the original series is
  * truncated so it ends just before the split occurrence, and all exceptions
- * from the split occurrence onwards are reset. Splitting at the very first
+ * from the split occurrence onwards are reset. The new series is linked to
+ * the original via `split_from_series_id` and inherits the parent template
+ * (work role slots with assignments, info slots, team links, comments).
+ * Splitting at the very first
  * occurrence updates the series in place instead, so no empty leftover series
  * is created and series-wide work role slots and comments survive.
  * @param seriesId - The ID of the series to split.
@@ -1141,6 +1153,7 @@ export async function splitEventSeries(
   const description = data.description !== undefined ? data.description : series.description;
   const isAllDay = data.isAllDay ?? series.is_all_day;
   const isVisible = data.isVisible ?? series.is_visible;
+  const isPublic = data.isPublic ?? series.is_public;
   const rrule = recurrence ? buildRruleString({ start, timezone }, recurrence) : null;
 
   // Whether the split occurrence is the first occurrence of the series.
@@ -1169,6 +1182,7 @@ export async function splitEventSeries(
           rrule,
           timezone,
           is_visible: isVisible,
+          is_public: isPublic,
           updated_at: new Date(),
         })
         .where('id', '=', seriesId)
@@ -1225,9 +1239,96 @@ export async function splitEventSeries(
         rrule,
         timezone,
         is_visible: isVisible,
+        is_public: isPublic,
+        split_from_series_id: seriesId,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
+
+    // Copy the parent template so the new series is fully staffed and
+    // organized like the original: work role slots with their assignments,
+    // info slots, team links and series-level comments.
+    const parentSlots = await tx
+      .selectFrom('event_work_roles')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .where('event_occurrence_id', 'is', null)
+      .execute();
+    for (const slot of parentSlots) {
+      const newSlot = await tx
+        .insertInto('event_work_roles')
+        .values({
+          event_series_id: created.id,
+          event_occurrence_id: null,
+          title: slot.title,
+          description: slot.description,
+          is_critical: slot.is_critical,
+          work_role_id: slot.work_role_id,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      const assignments = await tx
+        .selectFrom('event_work_role_assignments')
+        .selectAll()
+        .where('event_work_role_id', '=', slot.id)
+        .execute();
+      for (const assignment of assignments) {
+        await tx
+          .insertInto('event_work_role_assignments')
+          .values({ event_work_role_id: newSlot.id, user_id: assignment.user_id })
+          .execute();
+      }
+    }
+
+    const parentInfoSlots = await tx
+      .selectFrom('event_info_slots')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .where('event_occurrence_id', 'is', null)
+      .execute();
+    for (const infoSlot of parentInfoSlots) {
+      await tx
+        .insertInto('event_info_slots')
+        .values({
+          event_series_id: created.id,
+          event_occurrence_id: null,
+          title: infoSlot.title,
+          description: infoSlot.description,
+          value: infoSlot.value,
+        })
+        .execute();
+    }
+
+    const teamLinks = await tx
+      .selectFrom('event_series_teams')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .execute();
+    for (const link of teamLinks) {
+      await tx
+        .insertInto('event_series_teams')
+        .values({ event_series_id: created.id, team_id: link.team_id })
+        .execute();
+    }
+
+    const seriesComments = await tx
+      .selectFrom('event_comments')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .where('event_occurrence_id', 'is', null)
+      .execute();
+    for (const comment of seriesComments) {
+      await tx
+        .insertInto('event_comments')
+        .values({
+          event_series_id: created.id,
+          event_occurrence_id: null,
+          user_id: comment.user_id,
+          body: comment.body,
+        })
+        .execute();
+    }
+
     return created;
   });
 
@@ -1237,7 +1338,202 @@ export async function splitEventSeries(
     result,
     result.id,
   );
+
+  // Notify all series participants and managers: from the split occurrence
+  // onwards the event continues as this new series.
+  const splitRecipients = [
+    ...(await fetchSeriesParticipantIds(seriesId)),
+    ...(await fetchSeriesManagerIds(seriesId)),
+  ];
+  await db.transaction().execute(async tx => {
+    await notifyUsers(
+      tx,
+      splitRecipients,
+      null,
+      'eventSplit',
+      {
+        eventTitle: result.title,
+        start: occurrenceStart.toISOString(),
+      },
+      organization.organizationId,
+    );
+  });
+
   return serializeSeries(result, conflicts);
+}
+
+/**
+ * Clones a series with a new schedule: creates an independent new series that
+ * inherits the source's title, description, calendar, booking (site/room),
+ * duration, visibility and timezone (each overridable in `data`), but uses
+ * the given `start`/`recurrence` as its schedule. The parent template is
+ * copied as well: work role slots with their assignments, info slots, team
+ * links and series-level comments. The source series is left untouched and
+ * the clone is not linked to it (unlike a split).
+ * @param seriesId - The ID of the series to clone.
+ * @param data - The new schedule plus optional field overrides.
+ * @returns The newly created series.
+ */
+export async function cloneEventSeries(
+  seriesId: number,
+  data: EventSeriesClone,
+): Promise<EventSeriesResponse> {
+  logger.trace('eventService.cloneEventSeries');
+  const series = await getSeriesRowOrThrow(seriesId);
+
+  const calendarId = data.calendarId ?? series.calendar_id;
+  if (data.calendarId !== undefined) {
+    const calendar = await db
+      .selectFrom('calendars')
+      .select('id')
+      .where('id', '=', calendarId)
+      .executeTakeFirst();
+    if (!calendar) {
+      throw notFound(`Calendar ${calendarId} not found!`);
+    }
+  }
+
+  const timezone = data.timezone ?? series.timezone;
+  if (!isValidTimezone(timezone)) {
+    throw badRequest(`Unknown timezone: ${timezone}`);
+  }
+
+  const start = new Date(data.start);
+  const rrule = data.recurrence ? buildRruleString({ start, timezone }, data.recurrence) : null;
+  const durationMinutes = data.durationMinutes ?? series.duration_minutes;
+  const title = data.title ?? series.title;
+  const description = data.description !== undefined ? data.description : series.description;
+  const isAllDay = data.isAllDay ?? series.is_all_day;
+  const isVisible = data.isVisible ?? series.is_visible;
+  const isPublic = data.isPublic ?? series.is_public;
+
+  // Booking fields given in the request are validated and applied; otherwise
+  // the clone inherits the source series' booking unchanged.
+  const booking = await resolveBookingUpdates(data);
+  const bookingValues =
+    Object.keys(booking).length > 0
+      ? booking
+      : {
+          site_id: series.site_id,
+          room_id: series.room_id,
+          reserve_whole_site: series.reserve_whole_site,
+        };
+
+  const created = await db.transaction().execute(async tx => {
+    const newSeries = await tx
+      .insertInto('event_series')
+      .values({
+        title,
+        description,
+        calendar_id: calendarId,
+        ...bookingValues,
+        start,
+        duration_minutes: durationMinutes,
+        is_all_day: isAllDay,
+        rrule,
+        timezone,
+        is_visible: isVisible,
+        is_public: isPublic,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    // Copy the parent template so the clone is staffed and organized like the
+    // original: work role slots with their assignments, info slots, team
+    // links and series-level comments.
+    const parentSlots = await tx
+      .selectFrom('event_work_roles')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .where('event_occurrence_id', 'is', null)
+      .execute();
+    for (const slot of parentSlots) {
+      const newSlot = await tx
+        .insertInto('event_work_roles')
+        .values({
+          event_series_id: newSeries.id,
+          event_occurrence_id: null,
+          title: slot.title,
+          description: slot.description,
+          is_critical: slot.is_critical,
+          work_role_id: slot.work_role_id,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      const assignments = await tx
+        .selectFrom('event_work_role_assignments')
+        .selectAll()
+        .where('event_work_role_id', '=', slot.id)
+        .execute();
+      for (const assignment of assignments) {
+        await tx
+          .insertInto('event_work_role_assignments')
+          .values({ event_work_role_id: newSlot.id, user_id: assignment.user_id })
+          .execute();
+      }
+    }
+
+    const parentInfoSlots = await tx
+      .selectFrom('event_info_slots')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .where('event_occurrence_id', 'is', null)
+      .execute();
+    for (const infoSlot of parentInfoSlots) {
+      await tx
+        .insertInto('event_info_slots')
+        .values({
+          event_series_id: newSeries.id,
+          event_occurrence_id: null,
+          title: infoSlot.title,
+          description: infoSlot.description,
+          value: infoSlot.value,
+        })
+        .execute();
+    }
+
+    const teamLinks = await tx
+      .selectFrom('event_series_teams')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .execute();
+    for (const link of teamLinks) {
+      await tx
+        .insertInto('event_series_teams')
+        .values({ event_series_id: newSeries.id, team_id: link.team_id })
+        .execute();
+    }
+
+    const seriesComments = await tx
+      .selectFrom('event_comments')
+      .selectAll()
+      .where('event_series_id', '=', seriesId)
+      .where('event_occurrence_id', 'is', null)
+      .execute();
+    for (const comment of seriesComments) {
+      await tx
+        .insertInto('event_comments')
+        .values({
+          event_series_id: newSeries.id,
+          event_occurrence_id: null,
+          user_id: comment.user_id,
+          body: comment.body,
+        })
+        .execute();
+    }
+
+    return newSeries;
+  });
+
+  // Conflict check runs outside the transaction (single-connection databases
+  // like PGlite deadlock when db is used inside the transaction callback).
+  const organization = await getCalendarOrganizationOrThrow(created.calendar_id);
+  const conflicts = await findSeriesBookingConflicts(
+    organization.organizationId,
+    created,
+    created.id,
+  );
+  return serializeSeries(created, conflicts);
 }
 
 // --- Occurrences ---
@@ -1699,6 +1995,9 @@ export async function getOccurrences(
     .selectFrom('event_series')
     .selectAll('event_series')
     .where('is_visible', '=', true);
+  if (filter?.publicOnly) {
+    query = query.where('is_public', '=', true);
+  }
   if (calendarId) {
     query = query.where('calendar_id', '=', calendarId);
   }
@@ -2704,29 +3003,80 @@ export async function deleteOccurrenceComment(
 
 // --- Occurrence exceptions (cancel / reschedule) ---
 
-export async function listExceptions(seriesId: number): Promise<EventExceptionResponse[]> {
+export interface PaginatedEventExceptions {
+  items: EventExceptionResponse[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export async function listExceptions(
+  seriesId: number,
+  query?: { page?: number; limit?: number },
+): Promise<PaginatedEventExceptions> {
   logger.trace('eventService.listExceptions');
   await getSeriesRowOrThrow(seriesId);
-  const rows = await db
+  const page = query?.page ?? 0;
+  const limit = query?.limit ?? 50;
+  const baseQuery = db
     .selectFrom('event_occurrences')
-    .selectAll()
     .where('event_series_id', '=', seriesId)
-    .where(eb => eb.or([eb('is_cancelled', '=', true), eb('override_start', 'is not', null)]))
-    .orderBy('occurrence_start', 'asc')
-    .execute();
-  return rows.map(serializeException);
+    .where(eb => eb.or([eb('is_cancelled', '=', true), eb('override_start', 'is not', null)]));
+  const [rows, countRow] = await Promise.all([
+    baseQuery
+      .selectAll()
+      .orderBy('occurrence_start', 'asc')
+      .limit(limit)
+      .offset(page * limit)
+      .execute(),
+    baseQuery.select(db.fn.countAll().as('count')).executeTakeFirstOrThrow(),
+  ]);
+  return {
+    items: rows.map(serializeException),
+    total: Number(countRow.count),
+    page,
+    limit,
+  };
 }
 
 export async function cancelOccurrence(
   seriesId: number,
   occurrenceStart: Date,
+  options?: CancelOccurrenceInput,
 ): Promise<EventExceptionResponse> {
   logger.trace('eventService.cancelOccurrence');
   const series = await getSeriesRowOrThrow(seriesId);
   assertOccurrence(series, occurrenceStart);
+  const following = options?.following === true;
 
   // Materialize the occurrence on write (an exception attaches data to it).
   const occurrenceId = await ensureOccurrenceMaterialized(seriesId, occurrenceStart);
+
+  if (following && series.rrule) {
+    // "Cancel this and all following": the series ends just before this
+    // occurrence, so no later occurrence is expanded anymore. Exceptions
+    // from this occurrence onwards are reset (this occurrence is
+    // re-cancelled below).
+    const truncatedRrule = truncateRruleString(series, series.rrule, occurrenceStart);
+    await db.transaction().execute(async tx => {
+      await tx
+        .updateTable('event_series')
+        .set({ rrule: truncatedRrule, updated_at: new Date() })
+        .where('id', '=', seriesId)
+        .execute();
+      await tx
+        .updateTable('event_occurrences')
+        .set({
+          is_cancelled: false,
+          override_start: null,
+          override_end: null,
+          updated_at: new Date(),
+        })
+        .where('event_series_id', '=', seriesId)
+        .where('occurrence_start', '>=', occurrenceStart)
+        .execute();
+    });
+  }
 
   const exception = await db
     .insertInto('event_occurrences')
@@ -2743,18 +3093,22 @@ export async function cancelOccurrence(
     .returningAll()
     .executeTakeFirstOrThrow();
 
-  // Notify the occurrence's participants and the series' managers.
+  // Notify the occurrence's participants and the series' managers (all
+  // series participants when the cancellation applies to all following
+  // occurrences).
   const organization = await getCalendarOrganizationOrThrow(series.calendar_id);
-  const recipients = [
-    ...(await fetchOccurrenceParticipantIds(seriesId, occurrenceId)),
-    ...(await fetchSeriesManagerIds(seriesId)),
-  ];
+  const recipients = following
+    ? [...(await fetchSeriesParticipantIds(seriesId)), ...(await fetchSeriesManagerIds(seriesId))]
+    : [
+        ...(await fetchOccurrenceParticipantIds(seriesId, occurrenceId)),
+        ...(await fetchSeriesManagerIds(seriesId)),
+      ];
   await db.transaction().execute(async tx => {
     await notifyUsers(
       tx,
       recipients,
       null,
-      'eventCancelled',
+      following ? 'eventCancelledFollowing' : 'eventCancelled',
       {
         eventTitle: series.title,
         start: occurrenceStart.toISOString(),
@@ -4146,6 +4500,8 @@ export interface EventSeriesManagementResponse extends EventSeriesResponse {
   siteName: string | null;
   roomName: string | null;
   teams: EventSeriesTeamResponse[];
+  /** Title of the series this one was split from, for the continuation badge. */
+  splitFromTitle: string | null;
 }
 
 export interface PaginatedEventSeries {
@@ -4201,12 +4557,29 @@ async function getSeriesTeamsMap(
   return result;
 }
 
+/** Maps series IDs to their titles (used for the split-from continuation badge). */
+async function getSeriesTitlesMap(seriesIds: (number | null)[]): Promise<Map<number, string>> {
+  const result = new Map<number, string>();
+  const ids = [...new Set(seriesIds.filter((id): id is number => id !== null))];
+  if (ids.length === 0) return result;
+  const rows = await db
+    .selectFrom('event_series')
+    .select(['id', 'title'])
+    .where('id', 'in', ids)
+    .execute();
+  for (const row of rows) {
+    result.set(row.id, row.title);
+  }
+  return result;
+}
+
 function serializeSeriesManagement(
   series: EventSeries,
   organization: CalendarOrganization,
   siteName: string | null,
   roomName: string | null,
   teams: EventSeriesTeamResponse[],
+  splitFromTitle: string | null,
   conflicts?: BookingConflict[],
 ): EventSeriesManagementResponse {
   return {
@@ -4216,6 +4589,7 @@ function serializeSeriesManagement(
     siteName,
     roomName,
     teams,
+    splitFromTitle,
   };
 }
 
@@ -4323,6 +4697,7 @@ export async function listEventSeriesPaginated(query: {
   const roomNames = await getRoomNames(rows.map(r => r.room_id));
   const teamsMap = await getSeriesTeamsMap(rows.map(r => r.id));
   const organizationsByCalendar = await getCalendarOrganizations(rows.map(r => r.calendar_id));
+  const splitFromTitles = await getSeriesTitlesMap(rows.map(r => r.split_from_series_id));
 
   const items = rows.map(row => {
     const organization = organizationsByCalendar.get(row.calendar_id);
@@ -4335,6 +4710,7 @@ export async function listEventSeriesPaginated(query: {
       row.site_id ? (siteNames.get(row.site_id) ?? null) : null,
       row.room_id ? (roomNames.get(row.room_id) ?? null) : null,
       teamsMap.get(row.id) ?? [],
+      row.split_from_series_id ? (splitFromTitles.get(row.split_from_series_id) ?? null) : null,
     );
   });
 
@@ -4364,12 +4740,14 @@ export async function getEventSeriesManagement(
     ? ((await getRoomNames([series.room_id])).get(series.room_id) ?? null)
     : null;
   const teamsMap = await getSeriesTeamsMap([seriesId]);
+  const splitFromTitles = await getSeriesTitlesMap([series.split_from_series_id]);
   return serializeSeriesManagement(
     series,
     organization,
     siteName,
     roomName,
     teamsMap.get(seriesId) ?? [],
+    series.split_from_series_id ? (splitFromTitles.get(series.split_from_series_id) ?? null) : null,
   );
 }
 
@@ -4492,6 +4870,7 @@ export async function updateEventSeriesConfig(
     ? ((await getRoomNames([updated.room_id])).get(updated.room_id) ?? null)
     : null;
   const teamsMap = await getSeriesTeamsMap([seriesId]);
+  const splitFromTitles = await getSeriesTitlesMap([updated.split_from_series_id]);
   const conflicts = await findSeriesBookingConflicts(
     organization.organizationId,
     updated,
@@ -4503,6 +4882,9 @@ export async function updateEventSeriesConfig(
     siteName,
     roomName,
     teamsMap.get(seriesId) ?? [],
+    updated.split_from_series_id
+      ? (splitFromTitles.get(updated.split_from_series_id) ?? null)
+      : null,
     conflicts,
   );
 }

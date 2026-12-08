@@ -50,6 +50,8 @@ describe('NavBar', () => {
     mock = mockApi();
     localStorage.clear();
     mock.on('GET', '/api/v1/users/@me', mockUser);
+    // Multi-org mode so the selector renders (the app default is single-org).
+    mock.on('GET', '/api/v1/instance-config', { multiOrg: true });
   });
 
   it('shows the active organization next to the user name', async () => {
@@ -62,6 +64,17 @@ describe('NavBar', () => {
     // (its selector is covered by the mobile menu test below).
     expect(screen.getByRole('combobox', { name: 'Select organisation' })).toBeInTheDocument();
     expect(screen.getAllByText('Org A').length).toBeGreaterThan(0);
+  });
+
+  it('hides the selector in single-org mode even with multiple organizations', async () => {
+    // Later registrations win over the beforeEach mock.
+    mock.on('GET', '/api/v1/instance-config', { multiOrg: false });
+    mock.on('GET', '/api/v1/organizations', [orgA, orgB]);
+
+    renderWithProviders(<NavBar />);
+
+    expect(await screen.findByText('Test User')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Select organisation' })).not.toBeInTheDocument();
   });
 
   it('hides the selector when the user has no organization', async () => {

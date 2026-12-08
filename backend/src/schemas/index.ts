@@ -4,6 +4,7 @@
  * everything so existing imports from `schemas/index.js` keep working.
  */
 export * from './absences.js';
+export * from './attachments.js';
 export * from './auth.js';
 export * from './calendars.js';
 export * from './certifications.js';

@@ -29,32 +29,44 @@ import {
   useCreateEventWorkRoleMutation,
   useDeleteEventInfoSlotMutation,
   useDeleteEventWorkRoleMutation,
+  useDeleteExceptionMutation,
   useGetAllRoomsQuery,
   useGetAllSitesQuery,
   useGetAllWorkRolesQuery,
+  useGetCalendarsQuery,
   useGetCurrentUserQuery,
   useGetEventSeriesInfoSlotsQuery,
   useGetEventSeriesManagementQuery,
+  useGetMyOrganizationsQuery,
   useGetTeamsQuery,
   useListEventWorkRolesQuery,
+  useListExceptionsQuery,
   useUpdateEventInfoSlotMutation,
   useUpdateEventSeriesConfigMutation,
   useUpdateEventSeriesMutation,
   useUpdateEventWorkRoleMutation,
 } from '../../api/index.js';
+import { AttachmentsSection } from '../../components/Attachments/index.js';
 import { BookingConflictsAlert } from '../../components/BookingConflictsAlert/index.js';
+import EventSeriesDialog from '../../components/EventSeriesDialog/EventSeriesDialog.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
 import { useFormatters } from '../../hooks/use-formatters.js';
+import { useMultiOrg } from '../../hooks/use-multi-org.js';
+import { describeRecurrenceEnd, describeRecurrencePattern } from '../../recurrence-label.js';
 import { selectActiveOrganizationId } from '../../store/organization-slice.js';
 import type { BookingConflict } from '../../types/index.js';
+
+/** Page size of the exceptions list in the schedule card. */
+const EXCEPTIONS_PAGE_SIZE = 10;
 
 function EventConfigPage() {
   const { t } = useTranslation();
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const activeOrganizationId = useAppSelector(selectActiveOrganizationId);
-  const { formatDateTime } = useFormatters();
+  const { formatDate, formatDateTime } = useFormatters();
+  const multiOrg = useMultiOrg();
   const { data: currentUser } = useGetCurrentUserQuery();
   const canWrite =
     currentUser?.permissions?.includes('admin') === true ||
@@ -83,10 +95,26 @@ function EventConfigPage() {
   const filtersError = sitesError || roomsError || teamsError;
   const [updateConfig, { isLoading: saving }] = useUpdateEventSeriesConfigMutation();
   const [updateSeries, { isLoading: savingDescription }] = useUpdateEventSeriesMutation();
+  const [exceptionsPage, setExceptionsPage] = useState(0);
+  const { data: exceptionsData } = useListExceptionsQuery(
+    validId
+      ? { seriesId, query: { page: exceptionsPage, limit: EXCEPTIONS_PAGE_SIZE } }
+      : skipToken,
+  );
+  const exceptions = exceptionsData?.items ?? [];
+  const exceptionsPages = Math.max(
+    1,
+    Math.ceil((exceptionsData?.total ?? 0) / EXCEPTIONS_PAGE_SIZE),
+  );
+  const [deleteException] = useDeleteExceptionMutation();
 
   const [actionError, setActionError] = useState<string | null>(null);
   // Booking conflicts reported by the last save; the save itself succeeded.
   const [conflicts, setConflicts] = useState<BookingConflict[] | undefined>(undefined);
+  // Clone dialog: copies this series with a new schedule.
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const calendarsQuery = useGetCalendarsQuery(activeOrganizationId ?? skipToken);
+  const organizationsQuery = useGetMyOrganizationsQuery();
   const error = actionError ?? (seriesError ? getApiErrorMessage(seriesError) : null);
 
   const [selectedSiteId, setSelectedSiteId] = useState<string | null>(null);
@@ -221,9 +249,14 @@ function EventConfigPage() {
       <Group justify="space-between" mb="md">
         <Title order={3}>{series.title}</Title>
         {canWrite && (
-          <Button variant="filled" onClick={handleSave} loading={saving}>
-            {t('common.save')}
-          </Button>
+          <Group gap="xs">
+            <Button variant="light" onClick={() => setCloneOpen(true)}>
+              {t('events.clone')}
+            </Button>
+            <Button variant="filled" onClick={handleSave} loading={saving}>
+              {t('common.save')}
+            </Button>
+          </Group>
         )}
       </Group>
 
@@ -249,12 +282,14 @@ function EventConfigPage() {
             {t('events.generalInfo')}
           </Title>
           <Stack gap="md">
-            <Box>
-              <Text size="sm" fw={500} c="dimmed" mb={4}>
-                {t('events.organization')}
-              </Text>
-              <Text>{series.organizationName}</Text>
-            </Box>
+            {multiOrg && (
+              <Box>
+                <Text size="sm" fw={500} c="dimmed" mb={4}>
+                  {t('events.organization')}
+                </Text>
+                <Text>{series.organizationName}</Text>
+              </Box>
+            )}
 
             <Box>
               <Text size="sm" fw={500} c="dimmed" mb={4}>
@@ -289,6 +324,35 @@ function EventConfigPage() {
                 <Text style={{ whiteSpace: 'pre-wrap' }}>{series.description ?? '-'}</Text>
               )}
             </Box>
+
+            <Group gap="xl" wrap="wrap">
+              <Switch
+                label={t('events.visible')}
+                checked={series.isVisible}
+                disabled={!canWrite}
+                onChange={event =>
+                  runTemplateAction(() =>
+                    updateSeries({
+                      seriesId: series.id,
+                      data: { isVisible: event.currentTarget.checked },
+                    }).unwrap(),
+                  )
+                }
+              />
+              <Switch
+                label={t('events.public')}
+                checked={series.isPublic}
+                disabled={!canWrite}
+                onChange={event =>
+                  runTemplateAction(() =>
+                    updateSeries({
+                      seriesId: series.id,
+                      data: { isPublic: event.currentTarget.checked },
+                    }).unwrap(),
+                  )
+                }
+              />
+            </Group>
           </Stack>
         </Card>
 
@@ -584,6 +648,94 @@ function EventConfigPage() {
               </Text>
               <Text>{series.durationMinutes}</Text>
             </Box>
+
+            <Box>
+              <Text size="sm" fw={500} c="dimmed" mb={4}>
+                {t('events.recurrence')}
+              </Text>
+              <Text>{describeRecurrencePattern(series.recurrence, t)}</Text>
+            </Box>
+
+            <Box>
+              <Text size="sm" fw={500} c="dimmed" mb={4}>
+                {t('events.endDate')}
+              </Text>
+              <Text>
+                {describeRecurrenceEnd(series.recurrence, t, formatDate) || t('events.neverEnds')}
+              </Text>
+            </Box>
+
+            <Box>
+              <Text size="sm" fw={500} c="dimmed" mb={4}>
+                {t('events.exceptions')}
+              </Text>
+              {exceptions.length === 0 ? (
+                <Text size="sm" c="dimmed">
+                  {t('events.noExceptions')}
+                </Text>
+              ) : (
+                <Stack gap={4}>
+                  {exceptions.map(exception => (
+                    <Group key={exception.id} gap="xs" wrap="wrap">
+                      <Text size="sm">{formatDateTime(exception.occurrenceStart)}</Text>
+                      <Badge
+                        size="sm"
+                        variant="light"
+                        color={exception.isCancelled ? 'red' : 'blue'}
+                      >
+                        {exception.isCancelled ? t('events.cancelled') : t('events.rescheduled')}
+                      </Badge>
+                      {exception.overrideStart && (
+                        <Text size="sm" c="dimmed">
+                          {t('events.rescheduledTo', {
+                            start: formatDateTime(exception.overrideStart),
+                          })}
+                        </Text>
+                      )}
+                      {canWrite && (
+                        <Button
+                          size="xs"
+                          variant="light"
+                          onClick={() =>
+                            runTemplateAction(() =>
+                              deleteException({
+                                seriesId: series.id,
+                                occurrenceStart: exception.occurrenceStart,
+                              }).unwrap(),
+                            )
+                          }
+                        >
+                          {t('events.restoreOccurrence')}
+                        </Button>
+                      )}
+                    </Group>
+                  ))}
+                </Stack>
+              )}
+              {(exceptionsData?.total ?? 0) > EXCEPTIONS_PAGE_SIZE && (
+                <Group justify="space-between" mt={4}>
+                  <Button
+                    variant="default"
+                    size="xs"
+                    disabled={exceptionsPage === 0}
+                    onClick={() => setExceptionsPage(p => p - 1)}
+                  >
+                    {t('common.previous')}
+                  </Button>
+                  <Text size="sm" c="dimmed">
+                    {t('common.page')} {exceptionsPage + 1} {t('common.of')} {exceptionsPages}
+                  </Text>
+                  <Button
+                    variant="default"
+                    size="xs"
+                    disabled={exceptionsPage >= exceptionsPages - 1}
+                    onClick={() => setExceptionsPage(p => p + 1)}
+                  >
+                    {t('common.next')}
+                  </Button>
+                </Group>
+              )}
+            </Box>
           </Stack>
         </Card>
 
@@ -683,6 +835,28 @@ function EventConfigPage() {
           {t('events.backToList')}
         </Button>
       </Box>
+
+      {activeOrganizationId && (
+        <AttachmentsSection
+          organizationId={activeOrganizationId}
+          entityType="event_series"
+          entityId={String(series.id)}
+          canManage={canWrite}
+        />
+      )}
+
+      <EventSeriesDialog
+        open={cloneOpen}
+        series={null}
+        cloneOf={series}
+        calendars={calendarsQuery.data ?? []}
+        organizations={organizationsQuery.data ?? []}
+        onClose={() => setCloneOpen(false)}
+        onSaved={saved => {
+          setCloneOpen(false);
+          navigate(`/events/${saved.id}`);
+        }}
+      />
     </Box>
   );
 }

@@ -1,6 +1,7 @@
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -14,8 +15,29 @@ export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
       level: config.logLevel,
+      // pino-pretty transport in development so Fastify's own logs use the same
+      // human-readable format as the app logger (src/logger.ts) instead of raw
+      // JSON. Omitted in other modes.
+      ...(config.nodeEnv === 'development'
+        ? {
+            transport: {
+              target: 'pino-pretty',
+              options: {
+                colorize: true,
+                translateTime: 'SYS:standard',
+                ignore: 'pid,hostname',
+              },
+            },
+          }
+        : {}),
     },
-    trustProxy: true,
+    // Explicit body size cap (default 1 MB) and request timeout so slow or
+    // oversized requests cannot hold connections/memory indefinitely.
+    bodyLimit: config.bodyLimitBytes,
+    requestTimeout: config.requestTimeoutMs,
+    // Only trust X-Forwarded-For from the configured reverse proxies. When
+    // unset, no proxy is trusted, so the rate-limit key cannot be spoofed.
+    trustProxy: config.trustedProxyIps ? config.trustedProxyIps.split(',') : false,
   });
 
   await app.register(helmet);
@@ -24,11 +46,24 @@ export async function buildApp(): Promise<FastifyInstance> {
     credentials: true,
   });
   await app.register(rateLimit, {
-    max: 1000,
+    max: 300,
     timeWindow: '1 minute',
+    // Key authenticated requests by token (falling back to IP) so one user
+    // cannot exhaust the per-IP budget shared behind a proxy.
+    keyGenerator: request => {
+      const token = (request.headers['x-token'] as string | undefined)?.trim();
+      return token ? `token:${token}` : (request.ip ?? 'unknown');
+    },
   });
 
   await app.register(cookie);
+
+  // Multipart parsing for attachment uploads. The file size cap matches the
+  // configured max attachment size so oversized uploads are rejected while
+  // streaming to memory.
+  await app.register(multipart, {
+    limits: { files: 1, fileSize: config.s3MaxUploadBytes },
+  });
 
   await app.register(swagger, {
     openapi: {

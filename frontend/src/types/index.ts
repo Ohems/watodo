@@ -9,6 +9,49 @@ export type DateFormat = 'ymd' | 'mdy' | 'dmy';
 /** Time format used when displaying times: 24-hour or 12-hour clock. */
 export type TimeFormat = '24h' | '12h';
 
+/** Instance-level settings served by GET /api/v1/instance-config. */
+export interface InstanceConfig {
+  /** True when the instance serves multiple organizations (MULTI_ORG=true). */
+  multiOrg: boolean;
+  /** True when S3 object storage is configured; attachment UI is hidden otherwise. */
+  attachmentsEnabled: boolean;
+  /** True in demo mode; attachment UI is visible but uploads are blocked. */
+  demoMode: boolean;
+  /** True when new users are auto-approved into the single organization (AUTO_APPROVE_USERS=true). */
+  autoApproveUsers: boolean;
+}
+
+/** A user with no organization membership, waiting for admin approval. */
+export interface PendingUser {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
+/** What an attachment is attached to. Event occurrence ids are numeric strings. */
+export type AttachmentEntityType =
+  | 'organization'
+  | 'team'
+  | 'event_series'
+  | 'event_occurrence'
+  | 'user'
+  | 'work_role';
+
+/** Attachment as served by the API. */
+export interface Attachment {
+  id: string;
+  organizationId: string | null;
+  entityType: AttachmentEntityType;
+  entityId: string;
+  kind: 'file' | 'avatar';
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedBy: string;
+  createdAt: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -181,8 +224,12 @@ export interface EventSeries {
   isAllDay: boolean;
   timezone: string;
   isVisible: boolean;
+  /** Public series are exposed through the organization's public calendar feed. */
+  isPublic: boolean;
   rrule: string | null;
   recurrence: RecurrenceInput | null;
+  /** The series this one was split from ("this and all following"), if any. */
+  splitFromSeriesId: number | null;
   createdAt: string;
   updatedAt: string;
   /** Booking conflicts detected by the write that returned this series. */
@@ -198,6 +245,7 @@ export interface EventSeriesPush {
   isAllDay?: boolean;
   timezone?: string;
   isVisible?: boolean;
+  isPublic?: boolean;
   recurrence?: RecurrenceInput | null;
   siteId?: string | null;
   roomId?: string | null;
@@ -205,6 +253,11 @@ export interface EventSeriesPush {
 }
 
 export type EventSeriesUpdate = Partial<EventSeriesPush>;
+
+/** Clone request: like a push, but `recurrence` is required (null = one-off). */
+export type EventSeriesClone = Omit<EventSeriesPush, 'recurrence'> & {
+  recurrence: RecurrenceInput | null;
+};
 
 export interface EventOccurrence {
   /** Stable ID of the materialized occurrence instance, or null if not yet materialized. */
@@ -769,17 +822,25 @@ export interface OrganizationUser {
   createdAt: string;
 }
 
-// --- Event series management ---
-
-export interface EventType {
+export interface OrganizationUserWorkRole {
   id: number;
+  workRoleId: number;
   name: string;
-  description: string;
-  recurrence: string | null;
-  calendarId: string;
-  createdAt: string;
-  updatedAt: string;
+  isQualified: boolean;
 }
+
+export interface OrganizationUserTeam {
+  id: string;
+  name: string;
+  isManager: boolean;
+}
+
+export interface OrganizationUserListItem extends OrganizationUser {
+  workRoles: OrganizationUserWorkRole[];
+  teams: OrganizationUserTeam[];
+}
+
+// --- Event series management ---
 
 export interface EventSeriesTeam {
   id: string;
@@ -792,6 +853,8 @@ export interface EventSeriesManagement extends EventSeries {
   siteName: string | null;
   roomName: string | null;
   teams: EventSeriesTeam[];
+  /** Title of the series this one was split from, for the continuation badge. */
+  splitFromTitle: string | null;
 }
 
 export interface EventSeriesConfigUpdate {
@@ -823,6 +886,48 @@ export interface OccurrenceFilter {
   unfilledOnly?: boolean;
   /** Only occurrences with at least one unfilled critical slot (staffing view). */
   criticalOnly?: boolean;
+}
+
+// --- Roles and permissions ---
+
+export interface Role {
+  id: number;
+  name: string;
+  description: string;
+  organizationId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RoleWithPermissions extends Role {
+  permissions: string[];
+}
+
+export interface RolePush {
+  name: string;
+  description?: string;
+  permissions?: string[];
+}
+
+export interface RoleUpdate {
+  name?: string;
+  description?: string;
+  permissions?: string[];
+}
+
+export interface RoleAssignment {
+  id: number;
+  userId: string;
+  roleId: number;
+  teamId: string | null;
+  userName: string;
+  userEmail: string;
+  createdAt: string;
+}
+
+export interface RoleAssignmentInput {
+  userId: string;
+  teamId?: string;
 }
 
 // --- Table query ---

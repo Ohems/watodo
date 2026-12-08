@@ -9,6 +9,10 @@ import {
 } from '../schemas/index.js';
 import { deleteAccount, getAuthAccounts, unlinkAuthAccount } from '../services/auth-service.js';
 import {
+  getOrCreateCalendarFeedToken,
+  rotateCalendarFeedToken,
+} from '../services/calendar-feed-service.js';
+import {
   deleteUser,
   getUser,
   getUserList,
@@ -87,6 +91,38 @@ export async function updateCurrentUserHandler(
   const data = userSelfUpdateSchema.parse(request.body);
   const updatedUser = await updateUserProfile(auth.user.id, data);
   return reply.status(200).send(updatedUser);
+}
+
+/**
+ * Returns the current user's calendar feed token, generating one on first
+ * call so the endpoint never returns null.
+ */
+export async function getCalendarFeedTokenHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const auth = getAuth(request);
+  if (!auth) {
+    return reply.status(401).send({ error: 'Not authenticated!' });
+  }
+  const calendarFeedToken = await getOrCreateCalendarFeedToken(auth.user.id);
+  return reply.status(200).send({ calendarFeedToken });
+}
+
+/**
+ * Generates a new calendar feed token for the current user, invalidating the
+ * previous one. The token authorizes the personal iCalendar feed endpoint.
+ */
+export async function rotateCalendarFeedTokenHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const auth = getAuth(request);
+  if (!auth) {
+    return reply.status(401).send({ error: 'Not authenticated!' });
+  }
+  const calendarFeedToken = await rotateCalendarFeedToken(auth.user.id);
+  return reply.status(200).send({ calendarFeedToken });
 }
 
 /** Permanently deletes the authenticated user's own account. */

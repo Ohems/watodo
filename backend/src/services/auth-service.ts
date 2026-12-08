@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
+import { config } from '../config.js';
 import { db, pglite } from '../database.js';
 import type { AuthAccount, AuthProvider, Database, User } from '../db/types.js';
 import { badRequest, notFound } from '../http-error.js';
@@ -252,6 +253,23 @@ export async function handleNewLogin(
 
       if (Number(userCount.count) === 0) {
         await bootstrapFirstUser(tx, user.id);
+      } else if (config.autoApproveUsers) {
+        // Auto-approve: add the new user to the single organization (only
+        // safe when there is exactly one org; multi-org deployments should
+        // keep the flag off and approve users manually).
+        const orgCount = await tx
+          .selectFrom('organizations')
+          .select(({ fn }) => fn.countAll().as('count'))
+          .executeTakeFirstOrThrow();
+        if (Number(orgCount.count) === 1) {
+          const org = await tx.selectFrom('organizations').select('id').executeTakeFirstOrThrow();
+          await tx
+            .insertInto('user_organizations')
+            .values({ user_id: user.id, organization_id: org.id })
+            .onConflict(oc => oc.doNothing())
+            .execute();
+          logger.info(`Auto-approved new user ${user.id} into organization ${org.id}`);
+        }
       }
     }
 

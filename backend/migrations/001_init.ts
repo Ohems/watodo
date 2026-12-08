@@ -24,6 +24,10 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
     date_format: { type: 'text', notNull: true, default: 'ymd' },
     // Time format used when displaying times: 24-hour or 12-hour clock.
     time_format: { type: 'text', notNull: true, default: '24h' },
+    // Personal iCalendar feed token: authorizes the calendar feed endpoint
+    // (calendar clients cannot send headers, so the token travels in the URL).
+    // NULL until first generated; rotated from the account settings.
+    calendar_feed_token: { type: 'text', unique: true },
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
     updated_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
@@ -420,16 +424,6 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
     },
   });
 
-  // Event types
-  pgm.createTable('event_types', {
-    id: { type: 'serial', primaryKey: true },
-    name: { type: 'text', notNull: true },
-    description: { type: 'text', notNull: true, default: '' },
-    recurrence: { type: 'text' },
-    created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
-    updated_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
-    calendar_id: { type: 'uuid', notNull: true, references: 'calendars', onDelete: 'CASCADE' },
-  });
   // Roles (organization-specific)
   pgm.createTable('roles', {
     id: { type: 'serial', primaryKey: true },
@@ -465,37 +459,20 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
   );
   pgm.createIndex('role_permissions', 'permission_id');
 
-  // User roles (assignments can be scoped to a team and/or an event type)
+  // User roles (assignments can be scoped to a team)
   pgm.createTable('user_roles', {
     id: { type: 'serial', primaryKey: true },
     user_id: { type: 'uuid', notNull: true, references: 'users', onDelete: 'CASCADE' },
     role_id: { type: 'integer', notNull: true, references: 'roles', onDelete: 'CASCADE' },
     team_id: { type: 'uuid', references: 'teams', onDelete: 'CASCADE' },
-    event_type_id: { type: 'integer', references: 'event_types', onDelete: 'CASCADE' },
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
   pgm.addConstraint(
     'user_roles',
     'user_roles_user_role_scope_unique',
-    'UNIQUE NULLS NOT DISTINCT (user_id, role_id, team_id, event_type_id)',
+    'UNIQUE NULLS NOT DISTINCT (user_id, role_id, team_id)',
   );
   pgm.createIndex('user_roles', 'team_id');
-  pgm.createIndex('user_roles', 'event_type_id');
-
-  // Event type roles
-  pgm.createTable('event_type_roles', {
-    id: { type: 'serial', primaryKey: true },
-    event_type_id: {
-      type: 'integer',
-      notNull: true,
-      references: 'event_types',
-      onDelete: 'CASCADE',
-    },
-    role_id: { type: 'integer', references: 'roles', onDelete: 'CASCADE' },
-    team_id: { type: 'uuid', references: 'teams', onDelete: 'CASCADE' },
-    name: { type: 'text', notNull: true },
-    description: { type: 'text', notNull: true, default: '' },
-  });
 
   // Event series: a single event or an rrule-based recurring series.
   //
@@ -519,6 +496,16 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
     rrule: { type: 'text' },
     timezone: { type: 'text', notNull: true, default: 'UTC' },
     is_visible: { type: 'boolean', notNull: true, default: true },
+    // Public series are exposed through the unauthenticated public calendar
+    // feed of their organization.
+    is_public: { type: 'boolean', notNull: true, default: false },
+    // Links a series created by "edit/reschedule this and all following"
+    // (split) to the original series it continues. NULL for original series.
+    split_from_series_id: {
+      type: 'integer',
+      references: 'event_series',
+      onDelete: 'SET NULL',
+    },
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
     updated_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
@@ -531,6 +518,7 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
   pgm.createIndex('event_series', 'start');
   pgm.createIndex('event_series', 'site_id');
   pgm.createIndex('event_series', 'room_id');
+  pgm.createIndex('event_series', 'split_from_series_id');
 
   // Event series to teams (many-to-many: teams assigned to an event series)
   pgm.createTable('event_series_teams', {
@@ -715,9 +703,53 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
   pgm.createIndex('teams', 'organization_id');
   pgm.createIndex('teams', 'team_leader_id');
   pgm.createIndex('event_series', 'title');
+
+  // Attachments stored in S3-compatible object storage. The metadata lives
+  // here; the blob itself lives in the configured bucket under storage_key.
+  pgm.createTable('attachments', {
+    id: { type: 'uuid', primaryKey: true, default: pgm.func('gen_random_uuid()') },
+    // The organization the attached entity belongs to. NULL only for user
+    // avatars (kind = 'avatar'), which are global to the user, not to an org.
+    organization_id: { type: 'uuid', references: 'organizations', onDelete: 'CASCADE' },
+    // What the attachment is attached to: organization | team | event_series
+    // | event_occurrence | user | work_role. event_occurrence ids are numeric.
+    entity_type: { type: 'text', notNull: true },
+    entity_id: { type: 'text', notNull: true },
+    // 'file' = regular attachment, 'avatar' = profile picture (one per user).
+    kind: { type: 'text', notNull: true, default: 'file' },
+    filename: { type: 'text', notNull: true },
+    content_type: { type: 'text', notNull: true },
+    size_bytes: { type: 'integer', notNull: true },
+    // Object key in the S3 bucket.
+    storage_key: { type: 'text', notNull: true, unique: true },
+    // For avatars: object key of the scaled-down thumbnail served to clients
+    // (NULL for regular files and when thumbnailing failed).
+    thumbnail_key: { type: 'text' },
+    uploaded_by: { type: 'uuid', notNull: true, references: 'users', onDelete: 'CASCADE' },
+    created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
+  });
+  pgm.addConstraint(
+    'attachments',
+    'attachments_entity_type_check',
+    "CHECK (entity_type IN ('organization', 'team', 'event_series', 'event_occurrence', 'user', 'work_role'))",
+  );
+  pgm.addConstraint('attachments', 'attachments_kind_check', "CHECK (kind IN ('file', 'avatar'))");
+  pgm.addConstraint(
+    'attachments',
+    'attachments_org_for_non_user_check',
+    "CHECK (organization_id IS NOT NULL OR entity_type = 'user')",
+  );
+  // At most one avatar per user.
+  pgm.createIndex('attachments', ['entity_id'], {
+    name: 'attachments_user_avatar_unique',
+    unique: true,
+    where: "kind = 'avatar' AND entity_type = 'user'",
+  });
+  pgm.createIndex('attachments', ['organization_id', 'entity_type', 'entity_id']);
 }
 
 export async function down(pgm: MigrationBuilder): Promise<void> {
+  pgm.dropTable('attachments');
   pgm.dropTable('event_comments');
   pgm.dropTable('event_info_slots');
   pgm.dropTable('event_work_role_assignments');
@@ -726,11 +758,9 @@ export async function down(pgm: MigrationBuilder): Promise<void> {
   pgm.dropTable('event_series_teams');
   pgm.dropTable('event_series');
   pgm.dropTable('team_work_roles');
-  pgm.dropTable('event_type_roles');
   pgm.dropTable('user_roles');
   pgm.dropTable('role_permissions');
   pgm.dropTable('roles');
-  pgm.dropTable('event_types');
   pgm.dropTable('calendars');
   pgm.dropTable('absences');
   pgm.dropTable('push_subscriptions');

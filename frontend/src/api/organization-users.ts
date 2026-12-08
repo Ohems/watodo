@@ -1,5 +1,6 @@
 import type {
   OrganizationUser,
+  OrganizationUserListItem,
   Paginated,
   TableQuery,
   UserEventAssignment,
@@ -9,7 +10,7 @@ import { api, withQuery } from './base.js';
 export const organizationUsersApi = api.injectEndpoints({
   endpoints: build => ({
     getOrganizationUsers: build.query<
-      Paginated<OrganizationUser>,
+      Paginated<OrganizationUserListItem>,
       { organizationId: string; query?: TableQuery }
     >({
       query: ({ organizationId, query }) =>

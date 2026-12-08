@@ -27,9 +27,12 @@ assigned to users; an assignment can additionally be scoped to a single team and
 a single event type. A user's effective permissions are the union of the permissions
 of all roles they hold in the organizations they belong to.
 
-Manage roles and their assignments in the organization user views
-(`/organization/users`, `/organization/users/:userId`). An `Admin` role with the
-`admin` permission is created automatically for the first user of an instance.
+Manage roles and their assignments on the Roles page (`/organization/roles`),
+which is visible to users with `role-management:read`. Creating, editing and
+deleting roles, and assigning or removing users, requires
+`role-management:write`. An `Admin` role with the `admin` permission is created
+automatically for the first user of an instance. A user's assigned roles are
+also shown on their organization profile (`/organization/users/:userId`).
 
 ## Team managers
 
@@ -44,3 +47,19 @@ requires organization-wide `team-management:write`.
   work roles, certifications and upcoming event assignments.
 - `/organization/users`: organization members, with management controls for users
   holding the required permissions.
+
+## New user approval
+
+When a user logs in for the first time via OAuth, their account is created but they
+are not added to any organization. They see a "waiting for approval" page and can
+manage their own profile and login methods. Administrators see these pending users
+in the "Pending users" section at the top of `/organization/users` (visible with
+`user-management:read`) and can approve them with one click, which adds them to the
+active organization (`user-management:write` required). The new member then appears
+in the organization user list and can be assigned roles on the Roles page.
+
+To skip the approval step on low-sensitivity single-organization instances, set
+`AUTO_APPROVE_USERS=true` in the environment. New users are then automatically
+added to the single organization on first login. Keep this off when non-public
+events (`is_public = false`) must stay hidden from unapproved users, because
+organization membership alone grants access to the personal calendar feed.

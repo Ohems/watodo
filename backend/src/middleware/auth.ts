@@ -15,17 +15,29 @@ export function getAuth(request: FastifyRequest): AuthContext | undefined {
 }
 
 export async function authenticate(request: FastifyRequest, reply: FastifyReply): Promise<void> {
-  const token =
-    (request.headers['x-token'] as string | undefined)?.trim() ?? request.cookies?.token;
-  if (!token) {
+  const headerToken = (request.headers['x-token'] as string | undefined)?.trim() || undefined;
+  const cookieToken = request.cookies?.token || undefined;
+  // Prefer the x-token header, but fall back to the cookie token when the
+  // header token is missing OR invalid (e.g. a stale token left in
+  // localStorage from a previous session, while the OAuth callback set a
+  // fresh httpOnly cookie).
+  const candidates =
+    headerToken && cookieToken && headerToken !== cookieToken
+      ? [headerToken, cookieToken]
+      : [headerToken ?? cookieToken];
+  for (const token of candidates) {
+    if (!token) continue;
+    try {
+      (request as AuthenticatedRequest).auth = await getAuthContext(token);
+      return;
+    } catch (error) {
+      logger.warn({ error }, 'Authentication failed for a token candidate');
+    }
+  }
+  if (!headerToken && !cookieToken) {
     return reply.status(401).send({ error: 'Missing auth token!' });
   }
-  try {
-    (request as AuthenticatedRequest).auth = await getAuthContext(token);
-  } catch (error) {
-    logger.warn({ error }, 'Authentication failed');
-    return reply.status(403).send({ error: 'Invalid or expired token!' });
-  }
+  return reply.status(403).send({ error: 'Invalid or expired token!' });
 }
 
 /**

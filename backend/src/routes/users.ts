@@ -3,10 +3,12 @@ import {
   deleteCurrentUserHandler,
   deleteUserHandler,
   getAuthAccountsHandler,
+  getCalendarFeedTokenHandler,
   getCurrentUserHandler,
   getUserHandler,
   getUserListHandler,
   getUsersHandler,
+  rotateCalendarFeedTokenHandler,
   unlinkAuthAccountHandler,
   updateCurrentUserHandler,
   updateUserHandler,
@@ -35,6 +37,20 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     '/api/v1/users/@me/auth-accounts',
     { preHandler: requirePermissions() },
     getAuthAccountsHandler,
+  );
+
+  // Personal iCalendar feed token: shown in the account settings so the feed
+  // URL can be subscribed to in external calendar apps, and rotatable to
+  // invalidate a leaked URL.
+  app.get(
+    '/api/v1/users/@me/calendar-feed-token',
+    { preHandler: requirePermissions() },
+    getCalendarFeedTokenHandler,
+  );
+  app.post(
+    '/api/v1/users/@me/calendar-feed-token/rotate',
+    { preHandler: requirePermissions() },
+    rotateCalendarFeedTokenHandler,
   );
 
   app.delete<AuthAccountParams>(

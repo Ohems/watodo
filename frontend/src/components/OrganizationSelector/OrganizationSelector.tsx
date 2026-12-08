@@ -2,6 +2,7 @@ import { Select, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { useGetMyOrganizationsQuery } from '../../api/index.js';
 import { useAppDispatch, useAppSelector } from '../../hooks/redux.js';
+import { useMultiOrg } from '../../hooks/use-multi-org.js';
 import {
   selectActiveOrganizationId,
   setActiveOrganization,
@@ -17,6 +18,12 @@ function OrganizationSelector({ onDark = false }: OrganizationSelectorProps) {
   const dispatch = useAppDispatch();
   const { data: organizations = [], isError } = useGetMyOrganizationsQuery();
   const activeOrganizationId = useAppSelector(selectActiveOrganizationId);
+  const multiOrg = useMultiOrg();
+
+  // Single-org instances (the default) have nothing to select.
+  if (!multiOrg) {
+    return null;
+  }
 
   // A failed organization list must not silently hide the selector.
   if (isError) {

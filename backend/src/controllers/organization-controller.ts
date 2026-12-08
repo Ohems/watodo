@@ -7,10 +7,13 @@ import {
   tableQuerySchema,
 } from '../schemas/index.js';
 import {
+  addMemberToOrganization,
   getOrganizationForUser,
   getOrganizationUser,
   listOrganizationsForUser,
   listOrganizationUsers,
+  listPendingUsers,
+  removeMemberFromOrganization,
   updateOrganization,
 } from '../services/organization-service.js';
 
@@ -78,4 +81,34 @@ export async function getOrganizationUserHandler(
   const { organizationId, userId } = organizationUserParamsSchema.parse(request.params);
   const user = await getOrganizationUser(organizationId, userId);
   return reply.status(200).send(user);
+}
+
+export async function listPendingUsersHandler(
+  _request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const users = await listPendingUsers();
+  return reply.status(200).send(users);
+}
+
+export async function addOrganizationMemberHandler(
+  request: FastifyRequest<{ Params: { organizationId: string }; Body: unknown }>,
+  reply: FastifyReply,
+): Promise<void> {
+  const { organizationId } = organizationParamsSchema.parse(request.params);
+  const body = request.body as { userId?: string } | undefined;
+  if (!body?.userId) {
+    return reply.status(400).send({ error: 'userId is required!' });
+  }
+  await addMemberToOrganization(organizationId, body.userId);
+  return reply.status(201).send({ success: true });
+}
+
+export async function removeOrganizationMemberHandler(
+  request: FastifyRequest<{ Params: { organizationId: string; userId: string } }>,
+  reply: FastifyReply,
+): Promise<void> {
+  const { organizationId, userId } = organizationUserParamsSchema.parse(request.params);
+  await removeMemberFromOrganization(organizationId, userId);
+  return reply.status(200).send({ success: true });
 }

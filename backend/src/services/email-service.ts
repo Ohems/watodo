@@ -49,6 +49,7 @@ export async function deliverEmailIfEnabled(
   key: string,
   params: Record<string, unknown>,
 ): Promise<void> {
+  if (config.demoMode) return;
   if (!isNotificationMessageKey(key)) return;
   const pref = await executor
     .selectFrom('notification_preferences')

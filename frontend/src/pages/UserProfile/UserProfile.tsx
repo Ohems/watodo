@@ -13,14 +13,24 @@ import {
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getApiErrorMessage, useGetUsersQuery, useUpdateUserMutation } from '../../api/index.js';
+import {
+  getApiErrorMessage,
+  useGetCurrentUserQuery,
+  useGetUsersQuery,
+  useUpdateUserMutation,
+} from '../../api/index.js';
+import { AttachmentsSection, ProfilePicture } from '../../components/Attachments/index.js';
 import EditField from '../../components/EditField/EditField.js';
+import { useAppSelector } from '../../hooks/redux.js';
+import { selectActiveOrganizationId } from '../../store/organization-slice.js';
 import type { UserPush } from '../../types/index.js';
 
 function UserProfile() {
   const { t } = useTranslation();
   const { userId } = useParams<{ userId: string }>();
   const navigate = useNavigate();
+  const activeOrganizationId = useAppSelector(selectActiveOrganizationId);
+  const { data: currentUser } = useGetCurrentUserQuery();
   const {
     data: users = [],
     isLoading: loading,
@@ -195,6 +205,37 @@ function UserProfile() {
           </Box>
         )}
       </Paper>
+
+      {!isNew && user && (
+        <>
+          <Paper shadow="sm" p="lg" mt="lg">
+            <Title order={5} mb="md">
+              {t('attachments.profilePicture')}
+            </Title>
+            <ProfilePicture
+              userId={user.id}
+              name={user.name}
+              canEdit={
+                currentUser?.id === user.id ||
+                (currentUser?.permissions.includes('admin') ?? false) ||
+                (currentUser?.permissions.includes('user-management:write') ?? false)
+              }
+            />
+          </Paper>
+          {activeOrganizationId && (
+            <AttachmentsSection
+              organizationId={activeOrganizationId}
+              entityType="user"
+              entityId={user.id}
+              canManage={
+                currentUser?.id === user.id ||
+                (currentUser?.permissions.includes('admin') ?? false) ||
+                (currentUser?.permissions.includes('user-management:write') ?? false)
+              }
+            />
+          )}
+        </>
+      )}
     </Box>
   );
 }

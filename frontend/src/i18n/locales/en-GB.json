@@ -37,6 +37,7 @@
     "orgGeneral": "General",
     "orgSites": "Sites",
     "orgWorkRoles": "Work Roles",
+    "orgRoles": "Roles",
     "orgUsers": "Users",
     "profile": "Profile",
     "account": "Account",
@@ -69,7 +70,9 @@
     "signInWith": "Sign in with {{provider}}",
     "logoAlt": "Watodo",
     "noProviders": "No login methods are configured on this server.",
-    "serviceUnavailable": "The service is currently unavailable. The server could not be reached. Please try again later."
+    "serviceUnavailable": "The service is currently unavailable. The server could not be reached. Please try again later.",
+    "enterDemo": "Enter demo mode",
+    "demoDescription": "Explore Watodo with pre-loaded demo data. Changes are reset periodically."
   },
   "error": {
     "oops": "Oops!",
@@ -80,7 +83,9 @@
   "noOrganization": {
     "title": "No Organisation",
     "message": "You are not a member of any organisation yet. Please contact an administrator to be added to one.",
-    "goHome": "Go home"
+    "waitingForApproval": "Your account has been created, but an administrator needs to approve it before you can access the organisation. You can manage your profile and login methods from the account page in the meantime.",
+    "goHome": "Go home",
+    "goToAccount": "Go to account"
   },
   "organization": {
     "editOrganization": "Edit organisation",
@@ -128,6 +133,24 @@
     "editRoom": "Edit room",
     "noRooms": "No rooms yet",
     "backToSite": "Back to site"
+  },
+  "roles": {
+    "title": "Roles",
+    "addNew": "Add role",
+    "newRole": "New role",
+    "editRole": "Edit role",
+    "noRoles": "No roles yet",
+    "noPermissions": "No permissions",
+    "noAccess": "You do not have permission to view roles.",
+    "permissions": "Permissions",
+    "selectPermissions": "Select permissions...",
+    "assignments": "Assigned users",
+    "noAssignments": "No users assigned to this role yet",
+    "selectUser": "Select a user...",
+    "assign": "Assign",
+    "assigned": "Assigned",
+    "remove": "Remove",
+    "deleteRoleConfirm": "Delete the role \"{{name}}\" and all its assignments?"
   },
   "workRoles": {
     "title": "Work Roles",
@@ -208,7 +231,11 @@
     "noEventAssignments": "No event assignments in this date range",
     "fromDate": "From",
     "toDate": "To",
-    "criticalRole": "Critical role"
+    "criticalRole": "Critical role",
+    "pendingUsers": "Pending users",
+    "pendingUsersHint": "These users have logged in but are not yet members of any organisation. Approve them to add them to this organisation.",
+    "approve": "Approve",
+    "joinedAt": "Signed up"
   },
   "users": {
     "title": "Contacts",
@@ -230,6 +257,9 @@
     "management": "Management",
     "newSeries": "New event series",
     "editSeries": "Edit event series",
+    "clone": "Clone",
+    "cloneSeries": "Clone event series",
+    "cloneHint": "Creates a new series with the same settings, work role slots, info slots and teams as this one, but with the schedule you set below.",
     "seriesTitle": "Title",
     "titleRequired": "Title is required",
     "calendarRequired": "Calendar is required",
@@ -244,6 +274,9 @@
     "timezoneHint": "Leave empty to use the organisation default timezone",
     "allDay": "All day",
     "visible": "Visible",
+    "public": "Public (shown in the public calendar feed)",
+    "publicLabel": "Public",
+    "privateLabel": "Private",
     "repeats": "Repeats",
     "frequency": "Frequency",
     "freqDaily": "Daily",
@@ -299,8 +332,20 @@
     "editFollowingTitle": "Edit this and all following occurrences",
     "splitWarning": "This starts a new, independent series at this occurrence with your changes. The original series ends just before this occurrence, and all cancellations and reschedules from this occurrence onwards are reset. Later edits to the original series will not affect the new series.",
     "cancelOccurrence": "Cancel this occurrence",
+    "cancelOccurrenceTitle": "Cancel occurrence",
+    "cancelOccurrenceConfirm": "Mark this occurrence as cancelled? Participants and managers will be notified.",
+    "cancelFollowing": "Cancel this and all following",
+    "cancelFollowingTitle": "Cancel this and all following occurrences",
+    "cancelFollowingConfirm": "This occurrence and all following occurrences will be cancelled, and the series will end just before this occurrence. Participants and managers will be notified.",
+    "rescheduleFollowing": "Reschedule this and all following",
+    "rescheduleOccurrenceTitle": "Reschedule occurrence",
+    "newStart": "New start",
+    "newEnd": "New end",
     "restoreOccurrence": "Restore occurrence",
     "rescheduleOccurrence": "Reschedule",
+    "continuationOf": "Continuation of {{title}}",
+    "exceptions": "Cancelled / rescheduled occurrences",
+    "noExceptions": "No cancelled or rescheduled occurrences",
     "rescheduleTo": "Reschedule to",
     "critical": "Critical",
     "optional": "Optional",
@@ -378,7 +423,10 @@
     "assignedTeams": "Assigned teams",
     "noLocation": "No location",
     "noTeams": "No teams assigned",
-    "backToList": "Back to events"
+    "backToList": "Back to events",
+    "rescheduledTo": "to {{start}}",
+    "endDate": "End date",
+    "neverEnds": "Never"
   },
   "staffing": {
     "title": "Staffing",
@@ -443,6 +491,21 @@
     "timeFormat_24h": "24-hour clock (14:30)",
     "timeFormat_12h": "12-hour clock (2:30 PM)",
     "timeFormatUpdateFailed": "Failed to change the time format",
+    "calendarFeed": {
+      "title": "Calendar feed",
+      "description": "Subscribe to your event feed in an external calendar app (Google Calendar, Apple Calendar, Outlook). Choose below which events the feed contains.",
+      "feedUrl": "Feed URL",
+      "scope": "Events to include",
+      "scope_involved": "My events (participating or managing)",
+      "scope_all": "All events",
+      "scope_team": "My teams' events",
+      "scope_mine": "Only events I am assigned to",
+      "copy": "Copy feed URL",
+      "privateWarning": "This URL contains a private token: anyone with the link can read your events. Keep it secret and rotate it if it may have leaked.",
+      "addToGoogleCalendar": "Add to Google Calendar",
+      "rotate": "Rotate token",
+      "rotateHint": "Rotating generates a new token and immediately invalidates the old URL."
+    },
     "notificationSettings": {
       "title": "Notification settings",
       "description": "Choose which notifications you receive, per type and channel. Email and push are opt-in.",
@@ -471,7 +534,9 @@
         "newEventComment": "New event comment",
         "roleAssigned": "Role assigned",
         "eventCancelled": "Event cancelled",
+        "eventCancelledFollowing": "Event and all following cancelled",
         "eventRescheduled": "Event rescheduled",
+        "eventSplit": "Event series changed",
         "unfilledCriticalSlot": "Unfilled critical role alert",
         "assignmentRemovedDueToAbsence": "Assignment removed due to absence"
       }
@@ -488,5 +553,19 @@
     "phoneNumberInvalid": "Phone number must include the country code (e.g. +358401234567)",
     "defaultTimezoneRequired": "Default timezone is required",
     "defaultTimezoneTooLong": "Default timezone must be at most 64 characters"
+  },
+  "attachments": {
+    "title": "Attachments",
+    "empty": "No attachments yet.",
+    "upload": "Upload file",
+    "uploading": "Uploading...",
+    "delete": "Delete",
+    "download": "Download",
+    "demoReadOnly": "Attachments are read-only in demo mode.",
+    "profilePicture": "Profile picture",
+    "changeProfilePicture": "Change profile picture",
+    "removeProfilePicture": "Remove profile picture",
+    "noProfilePicture": "No profile picture set",
+    "loadFailed": "The attachments could not be loaded. The server may be unreachable or down. Please try again later."
   }
 }

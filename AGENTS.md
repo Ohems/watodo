@@ -22,9 +22,9 @@ monorepo with two npm workspaces:
 
 ```sh
 docker compose up -d       # start PostgreSQL and Redis (development only)
+docker compose --profile garage up -d watodo-garage # also start Garage (S3) for attachments
 npm install                # install all workspace dependencies
-cp .env.sample .env       # configure environment
-cp .env.sample backend/.env # backend commands run with cwd=backend/ and load .env from there
+cp .env.sample .env       # configure environment (repo root; the backend loads it from there)
 npm run migrate -w backend # apply database migrations
 npm run dev                # start both dev servers
 ```
@@ -82,6 +82,7 @@ Run from `frontend/`:
 | Command | Description |
 |---------|-------------|
 | `npm run test:e2e` | Run Playwright E2E tests (builds the frontend first; for direct `npx playwright test` runs, build with `npm run build -w frontend` beforehand) |
+| `npm run test:e2e:screenshots` | Regenerate the promotional screenshots in `docs/public/screenshots/` (chromium only; excluded from the normal E2E run via `testIgnore` in `playwright.config.ts`, run only when the UI changes) |
 | `npm run test:e2e:headed` | Run E2E tests in headed mode |
 | `npm run test:e2e:ui` | Run E2E tests with Playwright UI |
 | `npm run test:all` | Run unit tests + E2E tests |
@@ -155,7 +156,6 @@ backend/src/
 │   ├── auth.ts           # OAuth login/callback routes per provider + logout
 │   ├── users.ts          # User CRUD routes
 │   ├── events.ts         # Event series, occurrences, work role slots, comments routes
-│   ├── event-types.ts    # Event type list route
 │   ├── calendars.ts      # Calendar routes
 │   ├── notifications.ts  # Notification routes
 │   ├── organizations.ts  # Organization, team, site/room routes
@@ -203,7 +203,7 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
   and attaches them to the request as `request.auth` (`{ token, user, permissions }`).
   Permissions are defined by the system (see `permissions.ts`; the initial migration
   and `npm run seed:permissions` seed the `permissions` table from it), granted to organization-specific roles (`roles` + `role_permissions`), and
-  assigned to users (`user_roles`, optionally scoped to a team and/or an event type). A user's
+  assigned to users (`user_roles`, optionally scoped to a team). A user's
   effective permissions are the union of the permissions of all roles they hold in organizations
   they belong to. The `admin` permission bypasses all checks. Users can have multiple linked
   authentication accounts (`auth_accounts`) from Discord, Google or Microsoft; the OAuth logic
@@ -217,6 +217,7 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 ### API Endpoints
 
 - `GET /api/health` - Health check (no auth)
+- `GET /api/v1/instance-config` - Instance-level settings (`{ multiOrg }`; no auth). The frontend uses it to hide the organization selector and organization name badges when the instance runs in single-org mode (`MULTI_ORG` unset/false, the default)
 - `GET /api/v1/auth/providers` - List supported auth providers (no auth)
 - `GET /api/v1/locales/:lng` - Server-owned locale bundle for a supported language (`en-GB`, `en-US`, `fi`; no auth). Currently contains the `notifications` message templates; the frontend merges them into its i18n resources and renders notifications with them
 - `GET /api/v1/auth/:provider/login` - Start OAuth flow (discord, google, microsoft)
@@ -238,6 +239,10 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 - `GET /api/v1/users/@me/push-subscriptions` - List the current user's web push subscriptions (browser/device endpoints) (auth required)
 - `POST /api/v1/users/@me/push-subscriptions` - Register a push subscription, body = `PushSubscription.toJSON()` (`{ endpoint, keys: { p256dh, auth }, userAgent? }`); the endpoint is unique across users, re-registering re-points it at the current user (auth required)
 - `DELETE /api/v1/users/@me/push-subscriptions/:subscriptionId` - Delete one of the current user's push subscriptions (auth required)
+- `GET /api/v1/users/@me/calendar-feed-token` - The current user's calendar feed token (`{ calendarFeedToken: string }`; generated on first call, never null) (auth required)
+- `POST /api/v1/users/@me/calendar-feed-token/rotate` - Generate a new calendar feed token, immediately invalidating the old one (auth required)
+- `GET /api/v1/calendar-feed.ics` - Personal iCalendar feed (RFC 5545, `text/calendar`) of the occurrences relevant to the user, for subscribing in Google Calendar and other calendar apps. Authenticated by the dedicated per-user `calendar_feed_token` in the `token` query param (calendar clients cannot send headers). Query params: `scope` (`all`/`team`/`mine`/`involved`, default `involved`) and optional `start`/`end` ISO datetimes (default about 6 months back to 12 months ahead); the feed is limited to the organizations the user belongs to. Each VEVENT's `DESCRIPTION` lists the work role slots with their assignees (or `unfilled`); cancelled occurrences are omitted so subscribers drop them
+- `GET /api/v1/public-calendar-feed.ics` - Public iCalendar feed of one organization (no auth, strictly rate limited to 20 requests/minute per IP): all `is_public` (and visible) series of the required `organizationId` query param, optionally restricted to specific series via `seriesId` (comma-separated IDs) and `start`/`end`
 - `GET /api/v1/users/:userId` - Get user with permissions (`user-management:read`)
 - `PATCH /api/v1/users/:userId` - Update user (`user-management:write`)
 - `DELETE /api/v1/users/:userId` - Delete user (`user-management:write`)
@@ -265,13 +270,14 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 - `PATCH /api/v1/event-series/:seriesId` - Update series (`events:write`; body may include `siteId`/`roomId`/`reserveWholeSite`; response carries `conflicts`)
 - `PATCH /api/v1/event-series/:seriesId/config` - Update site/room/team assignments (`events:write`; response carries `conflicts`)
 - `DELETE /api/v1/event-series/:seriesId` - Delete series (`events:write`)
+- `POST /api/v1/event-series/:seriesId/clone` - Clone series with a new schedule (`events:write`; body requires `start` and `recurrence` (null = one-off), all other fields optional and inherited from the source; copies the parent work role slots with assignments, info slots, team links and series comments; response carries `conflicts`)
 - `GET /api/v1/event-series/:seriesId/occurrences` - Occurrences of one series in a range (`events:read`)
 - `GET /api/v1/event-series/:seriesId/occurrences/:occurrenceStart` - Single occurrence detail (`events:read`)
-- `POST /api/v1/event-series/:seriesId/occurrences/:occurrenceStart/cancel` - Cancel occurrence (`events:write`)
+- `POST /api/v1/event-series/:seriesId/occurrences/:occurrenceStart/cancel` - Cancel occurrence (`events:write`; body `{ following?: boolean }` - with `following: true` the occurrence and all following ones are cancelled and the series is truncated just before it)
 - `POST /api/v1/event-series/:seriesId/occurrences/:occurrenceStart/reschedule` - Reschedule occurrence (`events:write`; response carries `conflicts` for the rescheduled range)
-- `POST /api/v1/event-series/:seriesId/occurrences/:occurrenceStart/split` - Split series at occurrence (`events:write`; response carries `conflicts` of the new series)
+- `POST /api/v1/event-series/:seriesId/occurrences/:occurrenceStart/split` - Split series at occurrence (`events:write`; the new series is linked via `split_from_series_id` and inherits the parent template - work role slots with assignments, info slots, team links, comments; response carries `conflicts` of the new series)
 - `DELETE /api/v1/event-series/:seriesId/occurrences/:occurrenceStart/exception` - Restore occurrence (`events:write`)
-- `GET /api/v1/event-series/:seriesId/exceptions` - List cancelled/rescheduled occurrences (`events:read`)
+- `GET /api/v1/event-series/:seriesId/exceptions` - List cancelled/rescheduled occurrences, paginated via `page`/`limit` query params, returning `{ items, total, page, limit }` (`events:read`)
 - `GET /api/v1/event-series/:seriesId/work-roles` - List work role slots (`events:read`, optional `occurrenceStart` query)
 - `POST /api/v1/event-series/:seriesId/work-roles` - Create slot (`events:write`; body may include `occurrenceId`, `isCritical`, `workRoleId`)
 - `PATCH /api/v1/event-series/:seriesId/work-roles/:workRoleId` - Update slot (`events:write`)
@@ -288,7 +294,6 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 - `POST /api/v1/event-series/:seriesId/comments` - Add comment (`events:write`)
 - `PATCH /api/v1/event-series/:seriesId/comments/:commentId` - Update comment (author only, `events:write`)
 - `DELETE /api/v1/event-series/:seriesId/comments/:commentId` - Delete comment (author only, `events:write`)
-- `GET /api/v1/organizations/:organizationId/event-types` - List all event types of an organization (no pagination, `events:read`)
 - `GET /api/v1/organizations/:organizationId/teams` - List teams with leader, assigned work roles and assigned event series (paginated, `team-management:read`)
 - `POST /api/v1/organizations/:organizationId/teams` - Create team (`team-management:write`; body may include `teamLeaderId`, `workRoleIds`, `eventSeriesIds`)
 - `GET /api/v1/organizations/:organizationId/teams/:teamId` - Get team (`team-management:read`)
@@ -305,7 +310,7 @@ Team-scoped routes (get/update team, members) also accept users who have the man
 - `PATCH /api/v1/organizations/:organizationId/roles/:roleId` - Update role (`role-management:write`)
 - `DELETE /api/v1/organizations/:organizationId/roles/:roleId` - Delete role (`role-management:write`)
 - `GET /api/v1/organizations/:organizationId/roles/:roleId/assignments` - List role assignments (`role-management:read`)
-- `POST /api/v1/organizations/:organizationId/roles/:roleId/assignments` - Assign role to user, optionally scoped to a team/event type (`role-management:write`)
+- `POST /api/v1/organizations/:organizationId/roles/:roleId/assignments` - Assign role to user, optionally scoped to a team (`role-management:write`)
 - `DELETE /api/v1/organizations/:organizationId/roles/:roleId/assignments/:assignmentId` - Remove role assignment (`role-management:write`)
 - `GET /api/v1/organizations/:organizationId/sites` - List sites (paginated, `site-management:read`)
 - `GET /api/v1/organizations/:organizationId/sites/all` - List all sites (no pagination, `site-management:read`)
@@ -446,7 +451,7 @@ frontend/src/
   are assigned via the `team_work_roles` join table and one or more event series
   via `event_series_teams`), team members (with an `is_manager` toggle granting
   management of that specific team), sites (physical locations), rooms (within sites),
-  calendars, event types, work roles (the role catalog), certifications,
+  calendars, work roles (the role catalog), certifications,
   user work roles (availability/qualification), user certifications,
   certification work roles (mandatory certifications per role),
   event series, event occurrences, event work roles (slots), event work role
@@ -504,7 +509,7 @@ frontend/src/
   `auth_accounts` links users to provider accounts (discord, google, microsoft);
   `roles` belong to an organization and are granted permissions via
   `role_permissions`; `user_roles` assigns roles to users and can be scoped to
-  a team and/or an event type.
+  a team.
 - **Table types**: Defined in `backend/src/db/types.ts` using snake_case column names
   (e.g. `provider_account_id`, `created_at`). Use `Generated<T>` for auto-generated columns.
 
@@ -588,6 +593,10 @@ Group frontend tests by the page or component being tested, for example `Account
   `beforeEach`). The frontend has no hardcoded provider fallback.
 - Run: `npm run test:e2e -w frontend` (builds first)
 - Install browsers first: `npm run playwright:install -w frontend`
+- `e2e/screenshots.spec.ts` is excluded from the normal E2E run (`testIgnore`
+  in `playwright.config.ts`) because it regenerates the committed promotional
+  screenshots in `docs/public/screenshots/` on every run. Run it only when the
+  UI changes: `npm run test:e2e:screenshots -w frontend` (chromium only).
 
 #### E2E test requirements
 
@@ -615,7 +624,7 @@ Shared helpers live in `frontend/e2e/helpers.ts`:
 - `mockCommonApis(page, user, orgs)` sets up auth token, current user,
   organizations, auth providers, notifications, and occurrences mocks.
 - `mockOrgApis(page, orgId, options)` mocks all organization-scoped endpoints
-  (sites, rooms, teams, work roles, certifications, org users, event types).
+  (sites, rooms, teams, work roles, certifications, org users).
 - `mockMyWorkRolesAndCerts(page, orgId, options)` mocks self-service endpoints.
 - `interceptMutation(page, urlPattern, method, response)` captures mutation
   requests so tests can assert the URL, method, and body.
@@ -683,6 +692,7 @@ Key ones:
 - `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` - Microsoft OAuth credentials
 - `BASE_URL` - Public URL of the backend (used for OAuth redirect)
 - `APP_URL` - Public URL of the web app (used for links inside notification emails)
+- `MULTI_ORG` - Set to `true` to enable multi-organization mode (default: single-org mode, which hides the organization selector and organization name badges in the UI)
 - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` - Web push (VAPID) keys, generate once with `npx web-push generate-vapid-keys`; empty keys disable push delivery. Production must be served over HTTPS, and iOS requires the installed PWA (iOS 16.4+)
 - `MAIL_PROVIDER` / `MAIL_FROM` - Email delivery backend (`resend` | `mailgun` | `usesend` | `smtp`) and sender address; unset `MAIL_PROVIDER` disables email delivery. Per-provider credentials: `RESEND_API_KEY`; `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` / `MAILGUN_REGION`; `USESEND_API_KEY` / `USESEND_BASE_URL` (self-hosted useSend); `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` (needs the optional `nodemailer` dependency)
 - `PORT` / `HOST` - Server bind address (default: 3000 / 0.0.0.0)
@@ -693,10 +703,16 @@ Key ones:
 ## Rules and Constraints
 
 - Always run `npm run check:fix` and `npm run test` before finishing work.
+- Documentation placement: the files under `docs/` build the published self-hosting
+  documentation site (VitePress, deployed to GitHub Pages), so they must only contain
+  self-hosting/production content (env vars for a deployed instance, Docker deployment,
+  OAuth redirect URIs, etc.). Local development guides (e.g. the bundled Garage compose
+  service) belong in `README.md` or a document linked from it, not in `docs/`. Config
+  comments in `.env.sample` are fine for local development setup notes.
 - When you add a feature that persists data, update `backend/scripts/seed-data.ts` (run with
   `npm run seed:data -w backend`) so the generated test data covers the new feature. The script
   generates semi-realistic test data for both organizations, mock users, roles, teams (with leaders, work role and event series assignments), calendars,
-  event types, event series (previous/current/next month), materialized occurrences (with
+  event series (previous/current/next month), materialized occurrences (with
   cancel/reschedule flags), work role slots with assignments and comments.
   It must keep refusing to run unless the database has exactly one user and one
   organization (the state after the first login). The core seeding logic is exported as

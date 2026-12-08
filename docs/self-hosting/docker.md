@@ -69,6 +69,13 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
+    # Resource limits keep one instance from starving the host or other
+    # containers. Adjust to your server's capacity.
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "2.0"
     environment:
       # Point the app at the databases defined in this file:
       DATABASE_URL: postgres://watodo:${POSTGRES_PASSWORD:-dbPass123}@postgres:5432/watodo
@@ -139,3 +146,11 @@ For a real deployment, put the app behind a reverse proxy that terminates TLS an
 set `BASE_URL`/`APP_URL` to the public URL; see
 [Production deployment](/self-hosting/production). Back up the PostgreSQL volume
 regularly (see the same page).
+
+## Demo mode
+
+The same image can run as a public demo instance with no databases at all: set
+`DEMO_MODE=true` and the app uses an in-process PGlite database seeded with test
+data that resets periodically. See [Demo mode](/self-hosting/demo-mode). Always
+set resource limits on a public demo container (see the example there) so the
+in-process database cannot exhaust the host.

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { config } from '../src/config.js';
 
 describe('Health API', () => {
   let app: FastifyInstance;
@@ -35,6 +36,19 @@ describe('Health API', () => {
     });
 
     expect(response.statusCode).toBe(404);
+  });
+
+  describe('GET /api/v1/instance-config', () => {
+    it('should return the instance configuration without auth', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/instance-config',
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.multiOrg).toBe(config.multiOrg);
+    });
   });
 });
 

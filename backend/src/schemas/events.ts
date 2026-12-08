@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  MAX_BODY_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_SEARCH_LENGTH,
+  MAX_TITLE_LENGTH,
+  MAX_VALUE_LENGTH,
+} from './common.js';
 
 /** ISO 8601 weekday: 1 = Monday .. 7 = Sunday. */
 export const isoWeekdaySchema = z.number().int().min(1).max(7);
@@ -39,14 +46,15 @@ export const recurrenceSchema = z
   .nullable();
 
 export const eventSeriesPushSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().nullable().optional(),
+  title: z.string().min(1).max(MAX_TITLE_LENGTH),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).nullable().optional(),
   calendarId: z.uuid(),
   start: z.iso.datetime(),
   durationMinutes: z.number().int().min(1).max(43200).optional(),
   isAllDay: z.boolean().optional(),
   timezone: z.string().min(1).max(64).optional(),
   isVisible: z.boolean().optional(),
+  isPublic: z.boolean().optional(),
   recurrence: recurrenceSchema.optional(),
   siteId: z.uuid().nullable().optional(),
   roomId: z.uuid().nullable().optional(),
@@ -54,6 +62,30 @@ export const eventSeriesPushSchema = z.object({
 });
 
 export const eventSeriesUpdateSchema = eventSeriesPushSchema.partial();
+
+/**
+ * Clone request: creates a copy of an existing series with a new schedule.
+ * `start` and `recurrence` (null = one-off) define the new schedule and are
+ * required; every other field is optional and inherited from the source
+ * series when omitted.
+ */
+export const eventSeriesCloneSchema = z.object({
+  start: z.iso.datetime(),
+  recurrence: recurrenceSchema,
+  title: z.string().min(1).max(MAX_TITLE_LENGTH).optional(),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).nullable().optional(),
+  calendarId: z.uuid().optional(),
+  isPublic: z.boolean().optional(),
+  durationMinutes: z.number().int().min(1).max(43200).optional(),
+  isAllDay: z.boolean().optional(),
+  timezone: z.string().min(1).max(64).optional(),
+  isVisible: z.boolean().optional(),
+  siteId: z.uuid().nullable().optional(),
+  roomId: z.uuid().nullable().optional(),
+  reserveWholeSite: z.boolean().optional(),
+});
+
+export type EventSeriesClone = z.infer<typeof eventSeriesCloneSchema>;
 
 // --- Occurrence filter ---
 
@@ -66,6 +98,8 @@ export const occurrenceFilterSchema = z.object({
   unfilledOnly: z.coerce.boolean().optional(),
   /** Only occurrences with at least one unfilled critical slot (staffing view). */
   criticalOnly: z.coerce.boolean().optional(),
+  /** Only public series (unauthenticated calendar feed). */
+  publicOnly: z.coerce.boolean().optional(),
 });
 
 export type OccurrenceFilter = z.infer<typeof occurrenceFilterSchema>;
@@ -96,14 +130,26 @@ export const userEventAssignmentsQuerySchema = z.object({
 
 export type UserEventAssignmentsQuery = z.infer<typeof userEventAssignmentsQuerySchema>;
 
+export const cancelOccurrenceSchema = z.object({
+  /** When true, the occurrence and all following occurrences are cancelled (the series is truncated before it). */
+  following: z.boolean().optional(),
+});
+
+export const exceptionsQuerySchema = z.object({
+  page: z.coerce.number().int().min(0).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+export type ExceptionsQuery = z.infer<typeof exceptionsQuerySchema>;
+
 export const rescheduleOccurrenceSchema = z.object({
   start: z.iso.datetime(),
   end: z.iso.datetime().optional(),
 });
 
 export const eventWorkRolePushSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().optional(),
+  title: z.string().min(1).max(MAX_TITLE_LENGTH),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
   occurrenceStart: z.iso.datetime().nullable().optional(),
   /** Scope the slot to a materialized occurrence (inherited copy). */
   occurrenceId: z.number().int().nullable().optional(),
@@ -137,12 +183,12 @@ export const staffingWorkloadQuerySchema = z.object({
 export type StaffingWorkloadQuery = z.infer<typeof staffingWorkloadQuerySchema>;
 
 export const eventCommentPushSchema = z.object({
-  body: z.string().min(1),
+  body: z.string().min(1).max(MAX_BODY_LENGTH),
   occurrenceStart: z.iso.datetime().nullable().optional(),
 });
 
 export const eventCommentUpdateSchema = z.object({
-  body: z.string().min(1),
+  body: z.string().min(1).max(MAX_BODY_LENGTH),
 });
 
 export const eventCommentsQuerySchema = z.object({
@@ -161,9 +207,9 @@ export const eventWorkRolesQuerySchema = z.object({
 // push/update schemas are only used at the series level; occurrence-level
 // writes may only set the value (eventInfoSlotValueSchema).
 export const eventInfoSlotPushSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().optional(),
-  value: z.string().nullable().optional(),
+  title: z.string().min(1).max(MAX_TITLE_LENGTH),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
+  value: z.string().max(MAX_VALUE_LENGTH).nullable().optional(),
 });
 
 export const eventInfoSlotUpdateSchema = eventInfoSlotPushSchema.partial();
@@ -171,7 +217,7 @@ export const eventInfoSlotUpdateSchema = eventInfoSlotPushSchema.partial();
 // Occurrence-level update: only the filled text may change; info slots cannot
 // be added or deleted per occurrence.
 export const eventInfoSlotValueSchema = z.object({
-  value: z.string().nullable(),
+  value: z.string().max(MAX_VALUE_LENGTH).nullable(),
 });
 
 export const eventInfoSlotsQuerySchema = z.object({
@@ -196,7 +242,7 @@ export type AssignmentCandidatesQuery = z.infer<typeof assignmentCandidatesQuery
 export const eventSeriesListQuerySchema = z.object({
   page: z.coerce.number().int().min(0).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
-  search: z.string().optional(),
+  search: z.string().max(MAX_SEARCH_LENGTH).optional(),
   startFrom: z.iso.datetime().optional(),
   startTo: z.iso.datetime().optional(),
   siteId: z.uuid().optional(),
@@ -226,6 +272,7 @@ export type RecurrenceInput = z.infer<typeof recurrenceSchema>;
 export type EventSeriesPush = z.infer<typeof eventSeriesPushSchema>;
 export type EventSeriesUpdate = z.infer<typeof eventSeriesUpdateSchema>;
 export type OccurrenceRangeQuery = z.infer<typeof occurrenceRangeQuerySchema>;
+export type CancelOccurrenceInput = z.infer<typeof cancelOccurrenceSchema>;
 export type RescheduleOccurrenceInput = z.infer<typeof rescheduleOccurrenceSchema>;
 export type EventWorkRolePush = z.infer<typeof eventWorkRolePushSchema>;
 export type EventWorkRoleUpdate = z.infer<typeof eventWorkRoleUpdateSchema>;

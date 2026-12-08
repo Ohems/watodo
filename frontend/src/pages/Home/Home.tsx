@@ -18,6 +18,7 @@ import {
 import { AbsenceDialog } from '../../components/AbsenceDialog/index.js';
 import { QueryState } from '../../components/QueryState/index.js';
 import { useFormatters } from '../../hooks/use-formatters.js';
+import { useMultiOrg } from '../../hooks/use-multi-org.js';
 import type { EventOccurrence, Notification, OccurrenceSlotStatus } from '../../types/index.js';
 import { occurrenceRef } from '../../types/index.js';
 
@@ -45,6 +46,7 @@ function Home() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { formatDate, formatDateTime } = useFormatters();
+  const multiOrg = useMultiOrg();
 
   // The range is fixed for the lifetime of the page so the query cache key
   // stays stable.
@@ -207,7 +209,7 @@ function Home() {
                             <Text size="xs" c="dimmed">
                               {formatDateTime(notification.createdAt)}
                             </Text>
-                            {notification.organizationName && (
+                            {multiOrg && notification.organizationName && (
                               <Badge size="xs" variant="light" color="gray">
                                 {notification.organizationName}
                               </Badge>
@@ -297,9 +299,11 @@ function Home() {
                             {t('events.rescheduled')}
                           </Badge>
                         )}
-                        <Badge size="sm" variant="light" color="blue">
-                          {occ.organizationName}
-                        </Badge>
+                        {multiOrg && (
+                          <Badge size="sm" variant="light" color="blue">
+                            {occ.organizationName}
+                          </Badge>
+                        )}
                       </Group>
                     </Group>
                   ))}

@@ -37,6 +37,7 @@
     "orgGeneral": "Yleiset",
     "orgSites": "Toimipaikat",
     "orgWorkRoles": "Työroolit",
+    "orgRoles": "Roolit",
     "orgUsers": "Käyttäjät",
     "profile": "Profiili",
     "account": "Tili",
@@ -69,7 +70,9 @@
     "signInWith": "Kirjaudu sisään: {{provider}}",
     "logoAlt": "Watodo",
     "noProviders": "Kirjautumistapoja ei ole määritetty tälle palvelimelle.",
-    "serviceUnavailable": "Palvelu ei ole tällä hetkellä käytettävissä. Palvelimeen ei saatu yhteyttä. Yritä myöhemmin uudelleen."
+    "serviceUnavailable": "Palvelu ei ole tällä hetkellä käytettävissä. Palvelimeen ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
+    "enterDemo": "Siirry demotilaan",
+    "demoDescription": "Tutustu Watodoon valmiiksi ladatulla demodatalla. Muutokset nollataan ajoittain."
   },
   "error": {
     "oops": "Hups!",
@@ -79,8 +82,10 @@
   },
   "noOrganization": {
     "title": "Ei organisaatiota",
-    "message": "Et ole vielä minkään organisaation jäsen. Ota yhteyttä ylläpitäjään päästäksesi mukaan.",
-    "goHome": "Etusivulle"
+    "message": "Et ole vielä minkään organisaation jäsen. Ota yhteyttä ylläpitäjään pyytääksesi organisaatioon lisäämistä.",
+    "waitingForApproval": "Tilisi on luotu, mutta ylläpitäjän tulee hyväksyä se ennen kuin pääset käsiksi organisaatioon. Voit sillä välin hallita profiiliasi ja kirjautumistapojasi tilin asetuksissa.",
+    "goHome": "Etusivulle",
+    "goToAccount": "Siirry tilin asetuksiin"
   },
   "organization": {
     "editOrganization": "Muokkaa organisaatiota",
@@ -128,6 +133,24 @@
     "editRoom": "Muokkaa huonetta",
     "noRooms": "Ei huoneita vielä",
     "backToSite": "Takaisin toimipaikkaan"
+  },
+  "roles": {
+    "title": "Roolit",
+    "addNew": "Lisää rooli",
+    "newRole": "Uusi rooli",
+    "editRole": "Muokkaa roolia",
+    "noRoles": "Ei rooleja vielä",
+    "noPermissions": "Ei oikeuksia",
+    "noAccess": "Sinulla ei ole oikeutta tarkastella rooleja.",
+    "permissions": "Oikeudet",
+    "selectPermissions": "Valitse oikeudet...",
+    "assignments": "Roolin omaavat käyttäjät",
+    "noAssignments": "Millään käyttäjällä ei vielä ole tätä roolia",
+    "selectUser": "Valitse käyttäjä...",
+    "assign": "Määritä",
+    "assigned": "Määrätty",
+    "remove": "Poista",
+    "deleteRoleConfirm": "Poista rooli \"{{name}}\" ja kaikki sen määritykset?"
   },
   "workRoles": {
     "title": "Työroolit",
@@ -208,7 +231,11 @@
     "noEventAssignments": "Ei tapahtumamäärityksiä tällä aikavälillä",
     "fromDate": "Alkaen",
     "toDate": "Päättyen",
-    "criticalRole": "Kriittinen rooli"
+    "criticalRole": "Kriittinen rooli",
+    "pendingUsers": "Odottavat käyttäjät",
+    "pendingUsersHint": "Nämä käyttäjät ovat kirjautuneet sisään, mutta eivät vielä kuulu mihinkään organisaatioon. Hyväksy heidät lisätäksesi heidät tähän organisaatioon.",
+    "approve": "Hyväksy",
+    "joinedAt": "Rekisteröitynyt"
   },
   "users": {
     "title": "Yhteystiedot",
@@ -230,6 +257,9 @@
     "management": "Hallinta",
     "newSeries": "Uusi tapahtumasarja",
     "editSeries": "Muokkaa tapahtumasarjaa",
+    "clone": "Kopioi",
+    "cloneSeries": "Kopioi tapahtumasarja",
+    "cloneHint": "Luo uuden sarjan, jolla on samat asetukset, työroolipaikat, tietokentät ja tiimit kuin tällä sarjalla, mutta alla määrittämäsi aikataulu.",
     "seriesTitle": "Otsikko",
     "titleRequired": "Otsikko on pakollinen",
     "calendarRequired": "Kalenteri on pakollinen",
@@ -244,6 +274,9 @@
     "timezoneHint": "Jätä tyhjäksi käyttääksesi organisaation oletusaikavyöhykettä",
     "allDay": "Koko päivä",
     "visible": "Näkyvissä",
+    "public": "Julkinen (näkyy julkisessa kalenterisyötteessä)",
+    "publicLabel": "Julkinen",
+    "privateLabel": "Yksityinen",
     "repeats": "Toistuu",
     "frequency": "Toistuvuus",
     "freqDaily": "Päivittäin",
@@ -299,8 +332,20 @@
     "editFollowingTitle": "Muokkaa tätä ja kaikkia seuraavia tapahtumakertoja",
     "splitWarning": "Tämä aloittaa uuden, itsenäisen sarjan tästä tapahtumakerrassa tekemilläsi muutoksilla. Alkuperäinen sarja päättyy juuri ennen tätä tapahtumakertaa, ja kaikki peruuttamiset ja siirrot tästä eteenpäin nollautuvat. Alkuperäisen sarjan myöhemmät muutokset eivät vaikuta uuteen sarjaan.",
     "cancelOccurrence": "Peru tämä tapahtumakerta",
+    "cancelOccurrenceTitle": "Peru tapahtumakerta",
+    "cancelOccurrenceConfirm": "Merkitäänkö tämä tapahtumakerta perutuksi? Osallistujille ja vetäjille ilmoitetaan.",
+    "cancelFollowing": "Peru tämä ja kaikki seuraavat",
+    "cancelFollowingTitle": "Peru tämä ja kaikki seuraavat tapahtumakerrat",
+    "cancelFollowingConfirm": "Tämä ja kaikki seuraavat tapahtumakerrat perutaan, ja sarja päättyy juuri ennen tätä tapahtumakertaa. Osallistujille ja vetäjille ilmoitetaan.",
+    "rescheduleFollowing": "Siirrä tämä ja kaikki seuraavat",
+    "rescheduleOccurrenceTitle": "Siirrä tapahtumakerran ajankohta",
+    "newStart": "Uusi alkamisaika",
+    "newEnd": "Uusi päättymisaika",
     "restoreOccurrence": "Palauta tapahtumakerta",
     "rescheduleOccurrence": "Siirrä ajankohtaa",
+    "continuationOf": "Jatkoa tapahtumasarjalle {{title}}",
+    "exceptions": "Perutut / siirretyt tapahtumakerrat",
+    "noExceptions": "Ei peruttuja tai siirrettyjä tapahtumakertoja",
     "rescheduleTo": "Siirrä ajankohtaan",
     "critical": "Kriittinen",
     "optional": "Valinnainen",
@@ -378,7 +423,10 @@
     "assignedTeams": "Määritetyt tiimit",
     "noLocation": "Ei sijaintia",
     "noTeams": "Ei määritettyjä tiimejä",
-    "backToList": "Takaisin tapahtumiin"
+    "backToList": "Takaisin tapahtumiin",
+    "rescheduledTo": "aikaan {{start}}",
+    "endDate": "Loppupäivämäärä",
+    "neverEnds": "Ei koskaan"
   },
   "staffing": {
     "title": "Miehitys",
@@ -427,6 +475,21 @@
     "timeFormat_24h": "24 tunnin kello (14:30)",
     "timeFormat_12h": "12 tunnin kello (2:30 PM)",
     "timeFormatUpdateFailed": "Aikamuodon vaihtaminen epäonnistui",
+    "calendarFeed": {
+      "title": "Kalenterisyöte",
+      "description": "Tilaa tapahtumasyötteesi ulkoisessa kalenterisovelluksessa (Google Calendar, Apple Calendar, Outlook). Valitse alta, mitä tapahtumia syöte sisältää.",
+      "feedUrl": "Syötteen osoite",
+      "scope": "Sisällytettävät tapahtumat",
+      "scope_involved": "Omat tapahtumat (osallistun tai hallinnoin)",
+      "scope_all": "Kaikki tapahtumat",
+      "scope_team": "Tilojeni tapahtumat",
+      "scope_mine": "Vain tapahtumat, joihin minut on nimetty",
+      "copy": "Kopioi syötteen osoite",
+      "privateWarning": "Tämä osoite sisältää yksityisen tunnisteen: kuka tahansa linkin haltija voi lukea tapahtumasi. Pidä se salassa ja luo se uudelleen, jos se on voinut vuotaa.",
+      "addToGoogleCalendar": "Lisää Google Kalenteriin",
+      "rotate": "Luo uusi tunniste",
+      "rotateHint": "Uuden tunnisteen luonti mitätöi vanhan osoitteen välittömästi."
+    },
     "loginMethods": "Kirjautumistavat",
     "noProviders": "Tällä palvelimella ei ole määritettyjä kirjautumistapoja.",
     "connect": "Yhdistä {{provider}}",
@@ -471,7 +534,9 @@
         "newEventComment": "Uusi tapahtumakommentti",
         "roleAssigned": "Rooli määrätty",
         "eventCancelled": "Tapahtuma peruttu",
+        "eventCancelledFollowing": "Tapahtuma ja kaikki seuraavat peruttu",
         "eventRescheduled": "Tapahtuma siirretty",
+        "eventSplit": "Tapahtumasarja muuttunut",
         "unfilledCriticalSlot": "Kriittinen rooli täyttämättä -hälytys",
         "assignmentRemovedDueToAbsence": "Määritys poistettu poissaolon vuoksi"
       }
@@ -488,5 +553,19 @@
     "phoneNumberInvalid": "Puhelinnumeron on sisällettävä maatunnus (esim. +358401234567)",
     "defaultTimezoneRequired": "Oletusaikavyöhyke on pakollinen",
     "defaultTimezoneTooLong": "Oletusaikavyöhykkeen saa olla enintään 64 merkkiä"
+  },
+  "attachments": {
+    "title": "Liitteet",
+    "empty": "Ei vielä liitteitä.",
+    "upload": "Lataa tiedosto",
+    "uploading": "Ladataan...",
+    "delete": "Poista",
+    "download": "Lataa",
+    "demoReadOnly": "Liitteet ovat demossa vain lukutilassa.",
+    "profilePicture": "Profiilikuva",
+    "changeProfilePicture": "Vaihda profiilikuva",
+    "removeProfilePicture": "Poista profiilikuva",
+    "noProfilePicture": "Profiilikuvaa ei ole asetettu",
+    "loadFailed": "Liitteitä ei voitu ladata. Palvelin voi olla tavoittamattomissa. Yritä myöhemmin uudelleen."
   }
 }

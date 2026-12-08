@@ -55,6 +55,7 @@ interface AccountRoutes {
   vapidPublicKey: string;
   pushSubscriptions: PushSubscription[];
   mailConfigured: boolean;
+  calendarFeedToken: string;
 }
 
 /** Three notification types x three channels across both categories, with one stored override. */
@@ -151,6 +152,13 @@ function mockAccountRoutes(mock: MockApi, state: AccountRoutes) {
     state.pushSubscriptions = state.pushSubscriptions.filter(s => s.id !== id);
     return { success: true };
   });
+  mock.on('GET', '/api/v1/users/@me/calendar-feed-token', () => ({
+    calendarFeedToken: state.calendarFeedToken,
+  }));
+  mock.on('POST', '/api/v1/users/@me/calendar-feed-token/rotate', () => {
+    state.calendarFeedToken = `rotated-${state.calendarFeedToken}`;
+    return { calendarFeedToken: state.calendarFeedToken };
+  });
 }
 
 function renderPage(initialEntry = '/account') {
@@ -176,6 +184,7 @@ describe('AccountPage', () => {
       vapidPublicKey: MOCK_VAPID_PUBLIC_KEY,
       pushSubscriptions: [],
       mailConfigured: true,
+      calendarFeedToken: 'feed-token-123',
     };
     mockAccountRoutes(mock, state);
   });
@@ -225,6 +234,51 @@ describe('AccountPage', () => {
     expect(screen.getByText('alice@example.com')).toBeInTheDocument();
     expect(screen.getByText('+358401234567')).toBeInTheDocument();
     expect(screen.getByText('About Alice')).toBeInTheDocument();
+  });
+
+  it('shows the calendar feed URL with the feed token and a Google Calendar link', async () => {
+    renderPage();
+
+    const feedUrlInput = await screen.findByRole('textbox', { name: 'Feed URL' });
+    expect(feedUrlInput).toHaveValue(
+      `${window.location.origin}/api/v1/calendar-feed.ics?token=feed-token-123&scope=involved`,
+    );
+    const googleLink = screen.getByRole('link', { name: 'Add to Google Calendar' });
+    expect(googleLink).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://calendar.google.com/calendar/render?cid='),
+    );
+    expect(googleLink.getAttribute('href')).toContain(
+      encodeURIComponent('/api/v1/calendar-feed.ics?token=feed-token-123&scope=involved'),
+    );
+  });
+
+  it('updates the feed URL when the scope selection changes', async () => {
+    renderPage();
+
+    const feedUrlInput = await screen.findByRole('textbox', { name: 'Feed URL' });
+    expect(feedUrlInput).toHaveValue(
+      `${window.location.origin}/api/v1/calendar-feed.ics?token=feed-token-123&scope=involved`,
+    );
+
+    // Change the scope: the URL gains the selected scope parameter.
+    fireEvent.click(screen.getByRole('combobox', { name: 'Events to include' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'All events', hidden: true }));
+    expect(feedUrlInput).toHaveValue(
+      `${window.location.origin}/api/v1/calendar-feed.ics?token=feed-token-123&scope=all`,
+    );
+  });
+
+  it('rotates the calendar feed token and shows the new URL', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Rotate token' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Feed URL' })).toHaveValue(
+        `${window.location.origin}/api/v1/calendar-feed.ics?token=rotated-feed-token-123&scope=involved`,
+      );
+    });
   });
 
   it('saves edited personal information', async () => {

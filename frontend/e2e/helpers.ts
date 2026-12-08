@@ -132,6 +132,28 @@ export async function mockOrganizations(
   await page.route('**/api/v1/organizations', route => route.fulfill({ json: orgs }));
 }
 
+/** Mocks the instance-config endpoint. Defaults to multi-org mode, attachments disabled. */
+export async function mockInstanceConfig(
+  page: Page,
+  config: {
+    multiOrg?: boolean;
+    attachmentsEnabled?: boolean;
+    demoMode?: boolean;
+    autoApproveUsers?: boolean;
+  } = {},
+): Promise<void> {
+  await page.route('**/api/v1/instance-config', route =>
+    route.fulfill({
+      json: {
+        multiOrg: config.multiOrg ?? true,
+        attachmentsEnabled: config.attachmentsEnabled ?? false,
+        demoMode: config.demoMode ?? false,
+        autoApproveUsers: config.autoApproveUsers ?? false,
+      },
+    }),
+  );
+}
+
 /** Mocks the auth providers endpoint. */
 export async function mockAuthProviders(page: Page): Promise<void> {
   await page.route('**/api/v1/auth/providers', route =>
@@ -417,6 +439,32 @@ export async function mockOccurrences(page: Page, occurrences: unknown[] = []): 
 }
 
 /**
+ * Mocks the personal calendar feed token endpoints (used by the Account
+ * page). `rotate` controls what the rotate endpoint returns; the default
+ * returns a fixed new token.
+ */
+export async function mockCalendarFeedToken(
+  page: Page,
+  options: { token?: string | null; rotatedToken?: string } = {},
+): Promise<void> {
+  const token = options.token ?? 'e2e-feed-token';
+  const rotatedToken = options.rotatedToken ?? 'e2e-rotated-feed-token';
+  await page.route(
+    url => url.pathname === '/api/v1/users/@me/calendar-feed-token',
+    route => route.fulfill({ json: { calendarFeedToken: token } }),
+  );
+  await page.route(
+    url => url.pathname === '/api/v1/users/@me/calendar-feed-token/rotate',
+    route => {
+      if (route.request().method() === 'POST') {
+        return route.fulfill({ json: { calendarFeedToken: rotatedToken } });
+      }
+      return route.fulfill({ status: 405, json: { error: 'Method Not Allowed' } });
+    },
+  );
+}
+
+/**
  * Mocks all APIs commonly needed across pages: current user, organizations,
  * auth providers, notifications, and occurrences.
  */
@@ -428,6 +476,7 @@ export async function mockCommonApis(
   await setAuthToken(page);
   await mockCurrentUser(page, user);
   await mockOrganizations(page, orgs);
+  await mockInstanceConfig(page);
   await mockAuthProviders(page);
   await mockLocaleBundles(page);
   await mockNotifications(page);
@@ -435,6 +484,7 @@ export async function mockCommonApis(
   await mockMailStatus(page);
   await mockPushApis(page);
   await mockOccurrences(page);
+  await mockCalendarFeedToken(page);
 }
 
 /**
@@ -451,7 +501,6 @@ export async function mockOrgApis(
     workRoles?: unknown[];
     certifications?: unknown[];
     orgUsers?: unknown[];
-    eventTypes?: unknown[];
   } = {},
 ): Promise<void> {
   const {
@@ -461,7 +510,6 @@ export async function mockOrgApis(
     workRoles = [],
     certifications = [],
     orgUsers = [],
-    eventTypes = [],
   } = options;
 
   // Use predicates to avoid intercepting single-entity requests (e.g. /sites/site-1)
@@ -491,10 +539,6 @@ export async function mockOrgApis(
     route => route.fulfill({ json: workRoles }),
   );
   await page.route(
-    url => url.pathname === `/api/v1/organizations/${orgId}/event-types`,
-    route => route.fulfill({ json: eventTypes }),
-  );
-  await page.route(
     url =>
       url.pathname === `/api/v1/organizations/${orgId}/work-roles` && url.searchParams.has('page'),
     route =>
@@ -518,6 +562,7 @@ export async function mockOrgApis(
     route =>
       route.fulfill({ json: { items: orgUsers, total: orgUsers.length, page: 0, limit: 50 } }),
   );
+  await page.route('**/api/v1/users/pending', route => route.fulfill({ json: [] }));
 }
 
 /**

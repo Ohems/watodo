@@ -6,6 +6,7 @@ import {
   useGetMyOrganizationsQuery,
   useUpdateOrganizationMutation,
 } from '../../api/index.js';
+import { AttachmentsSection } from '../../components/Attachments/index.js';
 import EditField from '../../components/EditField/EditField.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
@@ -176,6 +177,12 @@ function OrgGeneralPage() {
           </Box>
         </Stack>
       </Paper>
+      <AttachmentsSection
+        organizationId={organization.id}
+        entityType="organization"
+        entityId={organization.id}
+        canManage={canEdit}
+      />
     </Box>
   );
 }

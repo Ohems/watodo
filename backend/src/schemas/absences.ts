@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { MAX_DESCRIPTION_LENGTH } from './common.js';
 
 export const absenceTypeSchema = z.enum(['sick', 'away', 'other']);
 
 const absenceBaseSchema = z.object({
   type: absenceTypeSchema,
-  description: z.string().optional(),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
   /** First day of the absence (inclusive), ISO date. */
   startDate: z.iso.date(),
   /** Last day of the absence (inclusive), ISO date. */

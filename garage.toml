@@ -1,0 +1,29 @@
+# Garage single-node configuration for local development, mounted into the
+# watodo-garage container at /etc/garage.toml (see docker-compose.yml).
+# The secrets below are randomly generated development values, like the
+# POSTGRES_PASSWORD in docker-compose.yml; replace them for anything real.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "2ca078941b4b0dbe47640b8401ce25bae0c0fd3e67ecf65c861e642b1d63cfe0"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"
+public_endpoint = "http://s3.garage.localhost:3900"
+
+[s3_web]
+bind_addr = "[::]:3902"
+root_domain = ".web.garage.localhost"
+index = "index.html"
+
+[admin]
+api_bind_addr = "[::]:3903"
+admin_token = "2/2ClgdRPHkViDt8KAUzbvmrKp0TliMp5bVzfjRwuJg="
+metrics_token = "Z8iUXKPhy7lqXvOIIj9yxr2+MRV/hbUBzLVZh4N18YM="

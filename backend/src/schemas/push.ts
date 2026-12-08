@@ -1,16 +1,17 @@
 import { z } from 'zod';
+import { MAX_PUSH_FIELD_LENGTH } from './common.js';
 
 /**
  * Body of the push subscription registration endpoint. Matches the shape of
  * `PushSubscription.toJSON()` in the browser.
  */
 export const pushSubscriptionRegisterSchema = z.object({
-  endpoint: z.string().url(),
+  endpoint: z.string().url().max(MAX_PUSH_FIELD_LENGTH),
   keys: z.object({
-    p256dh: z.string().min(1),
-    auth: z.string().min(1),
+    p256dh: z.string().min(1).max(MAX_PUSH_FIELD_LENGTH),
+    auth: z.string().min(1).max(MAX_PUSH_FIELD_LENGTH),
   }),
-  userAgent: z.string().optional(),
+  userAgent: z.string().max(MAX_PUSH_FIELD_LENGTH).optional(),
 });
 
 /** Path params of the push subscription delete endpoint. */

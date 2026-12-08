@@ -5,6 +5,7 @@
  * everything so existing imports from `api/index.js` keep working.
  */
 
+export * from './attachments.js';
 export * from './auth.js';
 export {
   api,
@@ -15,11 +16,14 @@ export {
   setToken,
 } from './base.js';
 export * from './certifications.js';
+export * from './demo.js';
 export * from './events.js';
+export * from './instance.js';
 export * from './notifications.js';
 export * from './organization-users.js';
 export * from './organizations.js';
 export * from './push.js';
+export * from './roles.js';
 export * from './rooms.js';
 export * from './sites.js';
 export * from './teams.js';

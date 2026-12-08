@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { seedTestData } from '../scripts/seed-data.js';
 import { db } from '../src/database.js';
+import { seedTestData } from '../src/seed-data.js';
 import { getOccurrences } from '../src/services/event-service.js';
 import { resetDatabase } from './helpers/fixtures.js';
 
@@ -59,9 +59,7 @@ describe('seed-data script', () => {
       notification_preferences: 2,
       push_subscriptions: 1,
       calendars: 4,
-      event_types: 8,
-      event_type_roles: 4,
-      event_series: 17,
+      event_series: 18,
       event_series_teams: 8,
       event_occurrences: 6,
       event_work_roles: 40,
@@ -69,6 +67,8 @@ describe('seed-data script', () => {
       event_info_slots: 19,
       event_comments: 10,
       absences: 3,
+      // Object storage is not configured in tests, so no attachments are seeded.
+      attachments: 0,
     };
 
     for (const [table, expectedCount] of Object.entries(expected)) {
@@ -125,6 +125,24 @@ describe('seed-data script', () => {
       .where(eb => eb.or([eb('is_cancelled', '=', true), eb('override_start', 'is not', null)]))
       .execute();
     expect(flagged.length).toBeGreaterThan(0);
+  });
+
+  it('seeds a split continuation series linked to its original', async () => {
+    await db.transaction().execute(seedTestData);
+
+    const split = await db
+      .selectFrom('event_series')
+      .select(['id', 'title', 'split_from_series_id'])
+      .where('split_from_series_id', 'is not', null)
+      .execute();
+    expect(split).toHaveLength(1);
+    expect(split[0].title).toBe('Monthly Board Meeting (evening)');
+    const original = await db
+      .selectFrom('event_series')
+      .select('title')
+      .where('id', '=', split[0].split_from_series_id as number)
+      .executeTakeFirstOrThrow();
+    expect(original.title).toBe('Monthly Board Meeting');
   });
 
   it('seeds teams with leaders, work role and event series assignments', async () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH } from './common.js';
 
 export const roleParamsSchema = z.object({
   organizationId: z.uuid(),
@@ -12,8 +13,8 @@ export const roleAssignmentParamsSchema = z.object({
 });
 
 export const rolePushSchema = z.object({
-  name: z.string().min(1),
-  description: z.string().optional(),
+  name: z.string().min(1).max(MAX_NAME_LENGTH),
+  description: z.string().max(MAX_DESCRIPTION_LENGTH).optional(),
   permissions: z.array(z.string()).optional(),
 });
 
@@ -22,7 +23,6 @@ export const roleUpdateSchema = rolePushSchema.partial();
 export const roleAssignmentSchema = z.object({
   userId: z.uuid(),
   teamId: z.uuid().optional(),
-  eventTypeId: z.number().int().optional(),
 });
 
 export type RolePush = z.infer<typeof rolePushSchema>;

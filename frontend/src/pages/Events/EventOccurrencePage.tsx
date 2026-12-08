@@ -9,6 +9,8 @@ import {
   Divider,
   Group,
   Loader,
+  Menu,
+  Modal,
   Select,
   Stack,
   Switch,
@@ -17,41 +19,53 @@ import {
   Title,
 } from '@mantine/core';
 import { skipToken } from '@reduxjs/toolkit/query/react';
-import { IconPencil, IconTrash } from '@tabler/icons-react';
+import {
+  IconCalendarTime,
+  IconCalendarX,
+  IconDots,
+  IconPencil,
+  IconRestore,
+  IconTrash,
+} from '@tabler/icons-react';
 import { differenceInMinutes } from 'date-fns';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   getApiErrorMessage,
+  useCancelOccurrenceMutation,
   useCreateOccurrenceCommentMutation,
   useCreateOccurrenceWorkRoleMutation,
+  useDeleteExceptionMutation,
   useDeleteOccurrenceCommentMutation,
   useDeleteOccurrenceWorkRoleMutation,
   useGetAllWorkRolesQuery,
+  useGetCalendarsQuery,
   useGetCurrentUserQuery,
+  useGetMyOrganizationsQuery,
   useGetOccurrenceDetailByRefQuery,
   useImportParentInfoSlotsMutation,
   useImportParentSlotsMutation,
   useMaterializeOccurrenceMutation,
+  useRescheduleOccurrenceMutation,
   useUnassignUserFromOccurrenceWorkRoleMutation,
   useUpdateOccurrenceCommentMutation,
   useUpdateOccurrenceInfoSlotMutation,
   useUpdateOccurrenceWorkRoleMutation,
 } from '../../api/index.js';
 import { AssignUserModal } from '../../components/AssignUserModal/index.js';
+import { AttachmentsSection } from '../../components/Attachments/index.js';
 import { BookingConflictsAlert } from '../../components/BookingConflictsAlert/index.js';
+import DateTimeField from '../../components/DateTimeField/index.js';
+import EventSeriesDialog from '../../components/EventSeriesDialog/EventSeriesDialog.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { SlotAssignees } from '../../components/SlotAssignees/index.js';
 import { useAppSelector } from '../../hooks/redux.js';
 import { useFormatters } from '../../hooks/use-formatters.js';
+import { useMultiOrg } from '../../hooks/use-multi-org.js';
+import { describeRecurrence } from '../../recurrence-label.js';
 import { selectActiveOrganizationId } from '../../store/organization-slice.js';
-import type {
-  BookingConflict,
-  EventComment,
-  RecurrenceFreq,
-  RecurrenceInput,
-} from '../../types/index.js';
+import type { BookingConflict, EventComment } from '../../types/index.js';
 
 /**
  * A comment counts as "edited" only when it was modified more than this many
@@ -67,6 +81,13 @@ function isEditedComment(comment: EventComment): boolean {
   );
 }
 
+/** Converts an ISO datetime to the local `yyyy-mm-ddThh:mm` input value. */
+function toLocalInputValue(iso: string): string {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /**
  * Full-page view of a single event instance (one occurrence of a series).
  * Opened by clicking an event on the calendar or in the Home "Upcoming
@@ -78,6 +99,7 @@ function EventOccurrencePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { formatDate, formatDateTime } = useFormatters();
+  const multiOrg = useMultiOrg();
   const { occurrenceRef: occurrenceRefParam } = useParams<{ occurrenceRef: string }>();
 
   const occurrenceRef = occurrenceRefParam ? decodeURIComponent(occurrenceRefParam) : null;
@@ -113,6 +135,13 @@ function EventOccurrencePage() {
   const [updateComment] = useUpdateOccurrenceCommentMutation();
   const [deleteComment] = useDeleteOccurrenceCommentMutation();
   const [updateInfoSlot] = useUpdateOccurrenceInfoSlotMutation();
+  const [cancelOccurrence] = useCancelOccurrenceMutation();
+  const [rescheduleOccurrence] = useRescheduleOccurrenceMutation();
+  const [deleteException] = useDeleteExceptionMutation();
+  // Calendars/organizations for the "this and all following" split dialog;
+  // scoped to the organization that owns this event.
+  const calendarsQuery = useGetCalendarsQuery(eventOrganizationId ?? skipToken);
+  const organizationsQuery = useGetMyOrganizationsQuery();
 
   const [actionError, setActionError] = useState<string | null>(null);
   // Booking conflicts reported when this occurrence was materialized.
@@ -129,6 +158,14 @@ function EventOccurrencePage() {
   const [commentEditDraft, setCommentEditDraft] = useState('');
   // Info slot value drafts keyed by slot ID.
   const [infoSlotDrafts, setInfoSlotDrafts] = useState<Record<number, string>>({});
+  // Occurrence exception actions: cancel confirm ('single' = this occurrence
+  // only, 'following' = this and all following), reschedule modal, and the
+  // "this and all following" split dialog.
+  const [cancelTarget, setCancelTarget] = useState<'single' | 'following' | null>(null);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [newStart, setNewStart] = useState('');
+  const [newEnd, setNewEnd] = useState('');
+  const [splitOpen, setSplitOpen] = useState(false);
 
   const run = async (action: () => Promise<unknown>) => {
     setActionError(null);
@@ -165,48 +202,6 @@ function EventOccurrencePage() {
       navigate(`/events/occurrences/${detail.occurrence.occurrenceId}`, { replace: true });
     }
   }, [detail, occurrenceRef, navigate]);
-
-  const weekdayNames: Record<number, string> = {
-    1: t('events.weekdayMon'),
-    2: t('events.weekdayTue'),
-    3: t('events.weekdayWed'),
-    4: t('events.weekdayThu'),
-    5: t('events.weekdayFri'),
-    6: t('events.weekdaySat'),
-    7: t('events.weekdaySun'),
-  };
-
-  const describeRecurrence = (recurrence: RecurrenceInput | null): string => {
-    if (!recurrence) return t('events.noRecurrence');
-    const freqLabels: Record<RecurrenceFreq, string> = {
-      DAILY: t('events.freqDaily'),
-      WEEKLY: t('events.freqWeekly'),
-      MONTHLY: t('events.freqMonthly'),
-      YEARLY: t('events.freqYearly'),
-    };
-    const interval = recurrence.interval && recurrence.interval > 1 ? recurrence.interval : 1;
-    let text =
-      interval > 1
-        ? t('events.recurrenceEveryN', { interval, freq: freqLabels[recurrence.freq] })
-        : freqLabels[recurrence.freq];
-    if (recurrence.freq === 'WEEKLY' && recurrence.byWeekdays?.length) {
-      text += ` ${t('events.recurrenceOnDays', {
-        days: recurrence.byWeekdays.map(day => weekdayNames[day]).join(', '),
-      })}`;
-    }
-    if (recurrence.freq === 'MONTHLY' && recurrence.byMonthDays?.length) {
-      text += ` ${t('events.recurrenceOnMonthDays', {
-        days: recurrence.byMonthDays.join(', '),
-      })}`;
-    }
-    if (recurrence.until) {
-      text += ` ${t('events.recurrenceUntil', { date: formatDate(recurrence.until) })}`;
-    }
-    if (recurrence.count) {
-      text += ` ${t('events.recurrenceCount', { count: recurrence.count })}`;
-    }
-    return text;
-  };
 
   if (!valid) {
     return (
@@ -250,9 +245,71 @@ function EventOccurrencePage() {
         <Title order={3}>
           {occurrence.title} - {formatDateTime(occurrence.start)}
         </Title>
-        <Button variant="subtle" onClick={() => navigate('/events/calendar')}>
-          {t('events.backToList')}
-        </Button>
+        <Group gap="xs">
+          {canWrite && (
+            <Menu shadow="md" width={260}>
+              <Menu.Target>
+                <Button variant="subtle" leftSection={<IconDots size={16} />}>
+                  {t('events.occurrenceActions')}
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  leftSection={<IconCalendarTime size={14} />}
+                  onClick={() => {
+                    setNewStart(toLocalInputValue(occurrence.start));
+                    setNewEnd(toLocalInputValue(occurrence.end));
+                    setRescheduleOpen(true);
+                  }}
+                >
+                  {t('events.rescheduleOccurrence')}
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconCalendarX size={14} />}
+                  color="red"
+                  onClick={() => setCancelTarget('single')}
+                >
+                  {t('events.cancelOccurrence')}
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Item
+                  leftSection={<IconCalendarTime size={14} />}
+                  onClick={() => setSplitOpen(true)}
+                >
+                  {t('events.rescheduleFollowing')}
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconCalendarX size={14} />}
+                  color="red"
+                  onClick={() => setCancelTarget('following')}
+                >
+                  {t('events.cancelFollowing')}
+                </Menu.Item>
+                {(occurrence.isCancelled || occurrence.isRescheduled) && (
+                  <>
+                    <Menu.Divider />
+                    <Menu.Item
+                      leftSection={<IconRestore size={14} />}
+                      onClick={() =>
+                        run(() =>
+                          deleteException({
+                            seriesId: series.id,
+                            occurrenceStart: occurrence.occurrenceStart,
+                          }).unwrap(),
+                        )
+                      }
+                    >
+                      {t('events.restoreOccurrence')}
+                    </Menu.Item>
+                  </>
+                )}
+              </Menu.Dropdown>
+            </Menu>
+          )}
+          <Button variant="subtle" onClick={() => navigate('/events/calendar')}>
+            {t('events.backToList')}
+          </Button>
+        </Group>
       </Group>
 
       {error && (
@@ -296,11 +353,13 @@ function EventOccurrencePage() {
               {t('events.timezone')}: {series.timezone}
             </Text>
             <Text size="sm">
-              {t('events.recurrence')}: {describeRecurrence(series.recurrence)}
+              {t('events.recurrence')}: {describeRecurrence(series.recurrence, t, formatDate)}
             </Text>
-            <Text size="sm" c="dimmed">
-              {t('events.organization')}: {occurrence.organizationName}
-            </Text>
+            {multiOrg && (
+              <Text size="sm" c="dimmed">
+                {t('events.organization')}: {occurrence.organizationName}
+              </Text>
+            )}
           </Stack>
         </Card>
 
@@ -818,6 +877,110 @@ function EventOccurrencePage() {
           </Stack>
         </Card>
       </Stack>
+
+      {occurrence.occurrenceId !== null && eventOrganizationId && (
+        <AttachmentsSection
+          organizationId={eventOrganizationId}
+          entityType="event_occurrence"
+          entityId={String(occurrence.occurrenceId)}
+          canManage={canWrite}
+        />
+      )}
+
+      {/* Cancel confirmation (this occurrence only, or this and all following) */}
+      <Modal
+        opened={cancelTarget !== null}
+        onClose={() => setCancelTarget(null)}
+        title={
+          cancelTarget === 'following'
+            ? t('events.cancelFollowingTitle')
+            : t('events.cancelOccurrenceTitle')
+        }
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            {cancelTarget === 'following'
+              ? t('events.cancelFollowingConfirm')
+              : t('events.cancelOccurrenceConfirm')}
+          </Text>
+          <Group justify="flex-end" gap="xs">
+            <Button variant="subtle" onClick={() => setCancelTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              color="red"
+              onClick={() =>
+                run(async () => {
+                  const res = await cancelOccurrence({
+                    seriesId: series.id,
+                    occurrenceStart: occurrence.occurrenceStart,
+                    following: cancelTarget === 'following',
+                  }).unwrap();
+                  setConflicts(res.conflicts);
+                  setCancelTarget(null);
+                })
+              }
+            >
+              {t('events.cancelOccurrence')}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      {/* Reschedule this occurrence only */}
+      <Modal
+        opened={rescheduleOpen}
+        onClose={() => setRescheduleOpen(false)}
+        title={t('events.rescheduleOccurrenceTitle')}
+      >
+        <Stack gap="md">
+          <DateTimeField
+            label={t('events.newStart')}
+            value={newStart}
+            onChange={setNewStart}
+            required
+          />
+          <DateTimeField label={t('events.newEnd')} value={newEnd} onChange={setNewEnd} />
+          <Group justify="flex-end" gap="xs">
+            <Button variant="subtle" onClick={() => setRescheduleOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              disabled={newStart === ''}
+              onClick={() =>
+                run(async () => {
+                  const res = await rescheduleOccurrence({
+                    seriesId: series.id,
+                    occurrenceStart: occurrence.occurrenceStart,
+                    data: {
+                      start: new Date(newStart).toISOString(),
+                      end: newEnd === '' ? undefined : new Date(newEnd).toISOString(),
+                    },
+                  }).unwrap();
+                  setConflicts(res.conflicts);
+                  setRescheduleOpen(false);
+                })
+              }
+            >
+              {t('events.rescheduleOccurrence')}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      {/* Reschedule this and all following: splits the series at this occurrence */}
+      <EventSeriesDialog
+        open={splitOpen}
+        series={series}
+        splitOccurrenceStart={occurrence.occurrenceStart}
+        calendars={calendarsQuery.data ?? []}
+        organizations={organizationsQuery.data ?? []}
+        onClose={() => setSplitOpen(false)}
+        onSaved={() => {
+          setSplitOpen(false);
+          navigate('/events/management');
+        }}
+      />
     </Box>
   );
 }

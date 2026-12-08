@@ -98,7 +98,16 @@ function EventManagementPage() {
     {
       key: 'title',
       label: t('events.seriesTitle'),
-      render: item => <span style={{ fontWeight: 500 }}>{item.title}</span>,
+      render: item => (
+        <span style={{ fontWeight: 500 }}>
+          {item.title}
+          {item.splitFromTitle && (
+            <Badge size="sm" variant="light" color="grape" ml={6}>
+              {t('events.continuationOf', { title: item.splitFromTitle })}
+            </Badge>
+          )}
+        </span>
+      ),
     },
     {
       key: 'description',
@@ -149,6 +158,15 @@ function EventManagementPage() {
         ) : (
           <span style={{ color: 'var(--mantine-color-gray-5)' }}>{t('events.noTeams')}</span>
         ),
+    },
+    {
+      key: 'public',
+      label: t('events.publicLabel'),
+      render: item => (
+        <Badge size="sm" variant="light" color={item.isPublic ? 'teal' : 'gray'}>
+          {item.isPublic ? t('events.publicLabel') : t('events.privateLabel')}
+        </Badge>
+      ),
     },
   ];
 

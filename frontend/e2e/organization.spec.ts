@@ -825,6 +825,8 @@ const mockOrgUsers = [
     isBlocked: false,
     state: 'active',
     createdAt: '2025-01-01T00:00:00.000Z',
+    workRoles: [{ id: 1, workRoleId: 10, name: 'Setup Crew', isQualified: true }],
+    teams: [{ id: 'team-1', name: 'Events Team', isManager: true }],
   },
   {
     id: 'user-2',
@@ -836,6 +838,8 @@ const mockOrgUsers = [
     isBlocked: false,
     state: 'active',
     createdAt: '2025-01-02T00:00:00.000Z',
+    workRoles: [],
+    teams: [{ id: 'team-1', name: 'Events Team', isManager: false }],
   },
 ];
 
@@ -878,6 +882,21 @@ test.describe('Organization Users page', () => {
       await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
       await expect(page.getByText('Alice Anderson')).toBeVisible();
       await expect(page.getByText('Bob Brown')).toBeVisible();
+    });
+
+    test('shows work roles and teams as badges in the table', async ({ page }) => {
+      await mockCommonApis(page, adminUser(), [testOrg]);
+      await mockOrgApis(page, ORG_ID, { orgUsers: mockOrgUsers });
+      await gotoApp(page, '/organization/users');
+
+      await expect(page.getByRole('columnheader', { name: 'Work roles' })).toBeVisible();
+      await expect(page.getByRole('columnheader', { name: 'Teams' })).toBeVisible();
+      await expect(page.getByRole('cell', { name: 'Setup Crew' })).toBeVisible();
+      // Both users are in Events Team; Alice manages it.
+      await expect(page.getByRole('cell', { name: /Events Team/ })).toHaveCount(2);
+      await expect(page.getByRole('cell', { name: 'Events Team (Manager)' })).toBeVisible();
+      // Bob has no work roles: his cell shows an empty placeholder.
+      await expect(page.getByRole('row', { name: /Bob Brown/ }).getByText('-')).toBeVisible();
     });
   });
 

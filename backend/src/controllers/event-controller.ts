@@ -4,6 +4,7 @@ import { getAuth } from '../middleware/auth.js';
 import {
   assignmentCandidatesQuerySchema,
   bulkAssignmentSchema,
+  cancelOccurrenceSchema,
   eventCommentPushSchema,
   eventCommentsQuerySchema,
   eventCommentUpdateSchema,
@@ -11,6 +12,7 @@ import {
   eventInfoSlotsQuerySchema,
   eventInfoSlotUpdateSchema,
   eventInfoSlotValueSchema,
+  eventSeriesCloneSchema,
   eventSeriesPushSchema,
   eventSeriesQuerySchema,
   eventSeriesUpdateSchema,
@@ -18,6 +20,7 @@ import {
   eventWorkRolePushSchema,
   eventWorkRolesQuerySchema,
   eventWorkRoleUpdateSchema,
+  exceptionsQuerySchema,
   occurrenceRangeQuerySchema,
   occurrenceStartSchema,
   organizationUserParamsSchema,
@@ -30,6 +33,7 @@ import {
   assignUserToWorkRole,
   assignUserToWorkRoleBulk,
   cancelOccurrence,
+  cloneEventSeries,
   createEventComment,
   createEventInfoSlot,
   createEventSeries,
@@ -171,6 +175,20 @@ export async function deleteEventSeriesHandler(
   return reply.status(200).send({ success: true });
 }
 
+/**
+ * Clones a series with a new schedule: an independent copy that inherits the
+ * source's fields, work role slots (with assignments), info slots, team links
+ * and comments, but uses the given start/recurrence.
+ */
+export async function cloneEventSeriesHandler(
+  request: FastifyRequest<SeriesParams>,
+  reply: FastifyReply,
+): Promise<void> {
+  const data = eventSeriesCloneSchema.parse(request.body);
+  const series = await cloneEventSeries(parseId(request.params.seriesId, 'seriesId'), data);
+  return reply.status(200).send(series);
+}
+
 export async function getOccurrencesHandler(
   request: FastifyRequest,
   reply: FastifyReply,
@@ -256,9 +274,11 @@ export async function cancelOccurrenceHandler(
   request: FastifyRequest<OccurrenceParams>,
   reply: FastifyReply,
 ): Promise<void> {
+  const data = cancelOccurrenceSchema.parse(request.body ?? {});
   const exception = await cancelOccurrence(
     parseId(request.params.seriesId, 'seriesId'),
     parseOccurrenceStart(request.params.occurrenceStart),
+    data,
   );
   return reply.status(200).send(exception);
 }
@@ -309,8 +329,9 @@ export async function listExceptionsHandler(
   request: FastifyRequest<SeriesParams>,
   reply: FastifyReply,
 ): Promise<void> {
-  const exceptions = await listExceptions(parseId(request.params.seriesId, 'seriesId'));
-  return reply.status(200).send(exceptions);
+  const query = exceptionsQuerySchema.parse(request.query);
+  const result = await listExceptions(parseId(request.params.seriesId, 'seriesId'), query);
+  return reply.status(200).send(result);
 }
 
 export async function listEventWorkRolesHandler(

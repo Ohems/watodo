@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { adminUser, createOrganization, gotoApp, mockCommonApis } from './helpers.js';
+import {
+  adminUser,
+  createOrganization,
+  gotoApp,
+  mockCommonApis,
+  mockInstanceConfig,
+} from './helpers.js';
 
 const testOrg = createOrganization({ name: 'Acme Events' });
 const secondOrg = createOrganization({ id: 'org-2', name: 'Beta Org' });
@@ -162,6 +168,16 @@ test.describe('NavBar', () => {
       await page.getByRole('option', { name: 'Beta Org' }).click();
 
       await expect(orgSelect).toHaveValue('Beta Org');
+    });
+
+    test('hides the organization selector in single-org mode', async ({ page }) => {
+      await mockCommonApis(page, adminUser(), [testOrg, secondOrg]);
+      // Later route registrations win: force single-org mode.
+      await mockInstanceConfig(page, { multiOrg: false });
+      await gotoApp(page, '/');
+
+      await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+      await expect(page.getByRole('combobox', { name: 'Select organisation' })).toHaveCount(0);
     });
   });
 });

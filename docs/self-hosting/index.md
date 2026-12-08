@@ -38,4 +38,5 @@ Other facts useful when hosting:
 - [Running with Docker](/self-hosting/docker): the prebuilt image, `docker run`, and a full `docker compose` template
 - [Configuration](/self-hosting/configuration): every environment variable explained
 - [OAuth login providers](/self-hosting/oauth-providers): app registration and redirect URIs
+- [Demo mode](/self-hosting/demo-mode): run a public demo instance with PGlite, no databases needed
 - [Production deployment](/self-hosting/production): reverse proxy, TLS, backups, upgrades

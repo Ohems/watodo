@@ -30,6 +30,8 @@ export interface Users {
   date_format: Generated<DateFormat>;
   /** Time format used when displaying times ('24h' or '12h'). */
   time_format: Generated<TimeFormat>;
+  /** Personal iCalendar feed token (NULL until first generated; rotatable). */
+  calendar_feed_token: Generated<string | null>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
@@ -90,7 +92,6 @@ export interface UserRoles {
   user_id: string;
   role_id: number;
   team_id: string | null;
-  event_type_id: number | null;
   created_at: Generated<Date>;
 }
 
@@ -272,25 +273,6 @@ export interface Calendars {
   organization_id: string;
 }
 
-export interface EventTypes {
-  id: Generated<number>;
-  name: string;
-  description: Generated<string>;
-  recurrence: string | null;
-  created_at: Generated<Date>;
-  updated_at: Generated<Date>;
-  calendar_id: string;
-}
-
-export interface EventTypeRoles {
-  id: Generated<number>;
-  event_type_id: number;
-  role_id: number | null;
-  team_id: string | null;
-  name: string;
-  description: Generated<string>;
-}
-
 export interface EventSeriesTable {
   id: Generated<number>;
   title: string;
@@ -308,6 +290,10 @@ export interface EventSeriesTable {
   rrule: string | null;
   timezone: Generated<string>;
   is_visible: Generated<boolean>;
+  /** Public series are exposed through the unauthenticated public calendar feed of their organization. */
+  is_public: Generated<boolean>;
+  /** The series this one was split from ("this and all following"), if any. */
+  split_from_series_id: number | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
@@ -384,6 +370,36 @@ export interface EventComments {
   updated_at: Generated<Date>;
 }
 
+/** What an attachment is attached to. Event occurrence ids are numeric but stored as text. */
+export type AttachmentEntityType =
+  | 'organization'
+  | 'team'
+  | 'event_series'
+  | 'event_occurrence'
+  | 'user'
+  | 'work_role';
+
+/** 'file' = regular attachment, 'avatar' = profile picture (one per user). */
+export type AttachmentKind = 'file' | 'avatar';
+
+export interface Attachments {
+  id: Generated<string>;
+  /** The organization of the attached entity; NULL only for user avatars. */
+  organization_id: string | null;
+  entity_type: AttachmentEntityType;
+  entity_id: string;
+  kind: Generated<AttachmentKind>;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  /** Object key in the S3 bucket. */
+  storage_key: string;
+  /** For avatars: object key of the scaled-down thumbnail (NULL otherwise). */
+  thumbnail_key: string | null;
+  uploaded_by: string;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   users: Users;
   auth_accounts: AuthAccounts;
@@ -410,8 +426,6 @@ export interface Database {
   notification_preferences: NotificationPreferences;
   push_subscriptions: PushSubscriptions;
   calendars: Calendars;
-  event_types: EventTypes;
-  event_type_roles: EventTypeRoles;
   event_series: EventSeriesTable;
   event_series_teams: EventSeriesTeams;
   event_occurrences: EventOccurrences;
@@ -419,6 +433,7 @@ export interface Database {
   event_work_role_assignments: EventWorkRoleAssignments;
   event_info_slots: EventInfoSlots;
   event_comments: EventComments;
+  attachments: Attachments;
 }
 
 export type User = Selectable<Users>;
@@ -523,3 +538,6 @@ export type EventInfoSlotUpdate = Updateable<EventInfoSlots>;
 export type EventComment = Selectable<EventComments>;
 export type NewEventComment = Insertable<EventComments>;
 export type EventCommentUpdate = Updateable<EventComments>;
+
+export type Attachment = Selectable<Attachments>;
+export type NewAttachment = Insertable<Attachments>;

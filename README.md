@@ -7,6 +7,8 @@
 
 Community event and responsibility management tool. Primarily aimed at organizations and communities that employ a large number of volunteers and need to manage volunteer assignments and workload.
 
+[Documentation and hosting guides](https://ohems.github.io/watodo/)
+
 ## Tech Stack
 
 - **Backend**: Fastify v5, TypeScript, Kysely + node-pg-migrate, PostgreSQL, Redis
@@ -38,6 +40,29 @@ cp .env.sample .env
 npm run dev
 ```
 
+### Local development with object storage (optional)
+
+Attachments and profile pictures need S3-compatible object storage; without it
+the attachment features are hidden from the UI. The compose file ships a
+single-node [Garage](https://garagehq.deuxfleurs.fr) for local development:
+
+```bash
+# Start Garage in addition to PostgreSQL and Redis (config: garage.toml)
+docker compose --profile garage up -d watodo-garage
+
+# In .env, point the app at it and pick credentials (access key format:
+# "GK" + 32 hex chars, e.g. GK$(openssl rand -hex 16)). The same values are
+# passed to Garage as its default access key and bucket. S3_REGION must match
+# s3_region in garage.toml ("garage"): the SigV4 credential scope includes the
+# region, so a mismatch is rejected with AuthorizationHeaderMalformed.
+export S3_ENDPOINT=http://localhost:3900
+export S3_REGION=garage
+export S3_BUCKET=watodo
+export S3_ACCESS_KEY_ID=GK...
+export S3_SECRET_ACCESS_KEY=...
+export S3_FORCE_PATH_STYLE=true
+```
+
 ### Run with Docker
 
 A prebuilt image (`ohems/watodo` on Docker Hub, published on each release) with `docker run` or `docker compose` instructions (including the databases) is documented at <https://ohems.github.io/watodo/self-hosting/docker>.
@@ -49,6 +74,7 @@ A prebuilt image (`ohems/watodo` on Docker Hub, published on each release) with 
 | `npm run dev` | Start both backend and frontend dev servers |
 | `npm run build` | Build both backend and frontend |
 | `npm run test` | Run all tests |
+| `npm run test:frontend:e2e:screenshots` | Regenerate the promotional screenshots in `docs/public/screenshots/` (excluded from the normal E2E run; only run when the UI changes) |
 | `npm run lint` | Lint all code with Biome |
 | `npm run format:write` | Format all code with Biome |
 | `npm run check:fix` | Lint + format fix all code |

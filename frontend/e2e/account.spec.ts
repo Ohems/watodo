@@ -585,12 +585,65 @@ test.describe('Account page', () => {
 
       await gotoApp(page, '/account');
 
-      // Google row should have a Disconnect button (2 accounts, can disconnect)
-      const googleRow = page.locator('text=Google').locator('..').locator('..');
+      // Google row should have a Disconnect button (2 accounts, can disconnect).
+      // Scope to the Login methods card: the calendar feed section also mentions Google.
+      const loginCard = page.getByRole('heading', { name: 'Login methods' }).locator('..');
+      const googleRow = loginCard.locator('text=Google').locator('..').locator('..');
       await googleRow.getByRole('button', { name: 'Disconnect' }).click();
 
       await expect
         .poll(() => captured.length, { message: 'DELETE auth-accounts/google was called' })
+        .toBe(1);
+    });
+  });
+
+  test.describe('calendar feed', () => {
+    test('shows the feed URL and the Google Calendar subscribe link', async ({ page }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      await expect(page.getByRole('heading', { name: 'Calendar feed' })).toBeVisible();
+      const feedUrl = page.getByRole('textbox', { name: 'Feed URL' });
+      await expect(feedUrl).toHaveValue(
+        `${page.url().split('/').slice(0, 3).join('/')}/api/v1/calendar-feed.ics?token=e2e-feed-token&scope=involved`,
+      );
+      const googleLink = page.getByRole('link', { name: 'Add to Google Calendar' });
+      await expect(googleLink).toBeVisible();
+      await expect(googleLink).toHaveAttribute(
+        'href',
+        /https:\/\/calendar\.google\.com\/calendar\/render\?cid=/,
+      );
+      await expect(page.getByRole('button', { name: 'Rotate token' })).toBeVisible();
+    });
+
+    test('feed URL follows the scope selection', async ({ page }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      const feedUrl = page.getByRole('textbox', { name: 'Feed URL' });
+      await expect(feedUrl).toHaveValue(/[?&]scope=involved$/);
+
+      await page.getByRole('combobox', { name: 'Events to include' }).click();
+      await page.getByRole('option', { name: 'All events' }).click();
+      await expect(feedUrl).toHaveValue(/[?&]scope=all$/);
+    });
+
+    test('rotating the token calls the rotate endpoint', async ({ page }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      const captured = await interceptMutation(
+        page,
+        '**/api/v1/users/@me/calendar-feed-token/rotate',
+        'POST',
+      );
+      await gotoApp(page, '/account');
+
+      await page.getByRole('button', { name: 'Rotate token' }).click();
+
+      await expect
+        .poll(() => captured.length, { message: 'POST calendar-feed-token/rotate was called' })
         .toBe(1);
     });
   });
