@@ -32,24 +32,24 @@
     "seed:data": "tsx scripts/seed-data.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1185.0",
-    "@aws-sdk/s3-request-presigner": "^3.1185.0",
-    "@electric-sql/pglite": "^0.5.12",
-    "@fastify/cookie": "^11.1.3",
-    "@fastify/cors": "^11.3.1",
-    "@fastify/helmet": "^13.2.0",
+    "@aws-sdk/client-s3": "^3.1186.0",
+    "@aws-sdk/s3-request-presigner": "^3.1186.0",
+    "@electric-sql/pglite": "^0.6.2",
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.1",
     "@fastify/multipart": "^10.1.9",
-    "@fastify/rate-limit": "^11.2.1",
-    "@fastify/swagger": "^9.9.2",
-    "@fastify/swagger-ui": "^6.1.2",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/swagger": "^9.9.6",
+    "@fastify/swagger-ui": "^6.1.5",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
-    "dotenv": "^18.0.9",
-    "fastify": "^5.12.7",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.8",
     "fastify-plugin": "^6.0.1",
-    "ioredis": "^6.0.0",
-    "kysely": "^0.29.7",
-    "node-pg-migrate": "^9.0.0",
+    "ioredis": "^6.1.1",
+    "kysely": "^0.29.9",
+    "node-pg-migrate": "^9.0.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0",
@@ -60,17 +60,17 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.2",
-    "@types/node": "^26.6.5",
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/web-push": "^3.6.4",
-    "@vitest/coverage-v8": "^5.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "optionalDependencies": {
-    "nodemailer": "^10.6.0"
+    "nodemailer": "^10.6.4"
   }
 }

@@ -110,7 +110,7 @@ describe('NavBar', () => {
 
     renderWithProviders(<NavBar />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'navigation menu' }));
+    fireEvent.click(await screen.findByLabelText('navigation menu'));
     expect(await screen.findByRole('menu')).toBeInTheDocument();
     // The organization selector renders inside the mobile menu dropdown.
     const selectors = screen.getAllByRole('combobox', { name: 'Select organisation' });

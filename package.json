@@ -14,7 +14,7 @@
     "frontend"
   ],
   "overrides": {
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "dev": "concurrently -n backend,frontend \"npm:dev:backend\" \"npm:dev:frontend\"",
@@ -49,8 +49,8 @@
     "docs:preview": "vitepress preview docs"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.2",
-    "concurrently": "^10.0.6",
+    "@biomejs/biome": "^2.6.10",
+    "concurrently": "^10.1.0",
     "typescript": "^7.0.2",
     "vitepress": "^1.6.4"
   }
