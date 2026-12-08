@@ -73,6 +73,12 @@ export const config = {
   // the default (MULTI_ORG unset or 'false') is single-org mode, where the
   // frontend hides the organization selector and organization name badges.
   multiOrg: process.env.MULTI_ORG === 'true',
+  // When true, new users logging in for the first time are automatically
+  // added to the single organization (only applies when there is exactly one
+  // organization, i.e. effectively single-org deployments). Default false:
+  // new users wait for an admin to approve them by adding them to an
+  // organization, so non-public events stay protected.
+  autoApproveUsers: process.env.AUTO_APPROVE_USERS === 'true',
   // Demo mode: the instance runs entirely on an in-process PGlite database
   // seeded with test data, resets periodically and never sends email/push
   // notifications. Mutually exclusive with normal mode: DEMO_MODE=true replaces

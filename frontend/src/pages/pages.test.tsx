@@ -2,6 +2,8 @@ import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { mockApi } from '../test/api-mock.js';
+import { renderWithProviders } from '../test/test-utils.js';
 import NoOrganizationPage from './NoOrganizationPage/NoOrganizationPage.js';
 
 describe('ErrorPage', () => {
@@ -22,16 +24,29 @@ describe('ErrorPage', () => {
 import ErrorPageComponent from './ErrorPage/ErrorPage.js';
 
 describe('NoOrganizationPage', () => {
-  it('renders no organization message', () => {
-    const router = createMemoryRouter([{ path: '*', element: <NoOrganizationPage /> }], {
-      initialEntries: ['/'],
+  it('renders waiting-for-approval message when auto-approve is off', async () => {
+    const api = mockApi();
+    api.on('GET', '/api/v1/instance-config', {
+      multiOrg: false,
+      attachmentsEnabled: false,
+      demoMode: false,
+      autoApproveUsers: false,
     });
-    render(
-      <MantineProvider>
-        <RouterProvider router={router} />
-      </MantineProvider>,
-    );
-    expect(screen.getByText('No Organisation')).toBeInTheDocument();
+    renderWithProviders(<NoOrganizationPage />);
+    expect(await screen.findByText('No Organisation')).toBeInTheDocument();
+    expect(screen.getByText(/administrator needs to approve/i)).toBeInTheDocument();
+  });
+
+  it('renders contact-admin message when auto-approve is on', async () => {
+    const api = mockApi();
+    api.on('GET', '/api/v1/instance-config', {
+      multiOrg: false,
+      attachmentsEnabled: false,
+      demoMode: false,
+      autoApproveUsers: true,
+    });
+    renderWithProviders(<NoOrganizationPage />);
+    expect(await screen.findByText('No Organisation')).toBeInTheDocument();
     expect(screen.getByText(/not a member of any organisation/i)).toBeInTheDocument();
   });
 });

@@ -1,4 +1,10 @@
-import type { Calendar, CalendarPush, Organization, OrganizationUpdate } from '../types/index.js';
+import type {
+  Calendar,
+  CalendarPush,
+  Organization,
+  OrganizationUpdate,
+  PendingUser,
+} from '../types/index.js';
 import { api, withQuery } from './base.js';
 
 export const organizationsApi = api.injectEndpoints({
@@ -36,6 +42,34 @@ export const organizationsApi = api.injectEndpoints({
       query: data => ({ url: '/api/v1/calendars', method: 'POST', body: data }),
       invalidatesTags: ['Calendar'],
     }),
+
+    // --- Pending users and membership ---
+
+    getPendingUsers: build.query<PendingUser[], void>({
+      query: () => '/api/v1/users/pending',
+      providesTags: ['UserList'],
+    }),
+    addOrganizationMember: build.mutation<
+      { success: boolean },
+      { organizationId: string; userId: string }
+    >({
+      query: ({ organizationId, userId }) => ({
+        url: `/api/v1/organizations/${organizationId}/members`,
+        method: 'POST',
+        body: { userId },
+      }),
+      invalidatesTags: ['UserList', 'OrganizationUsers'],
+    }),
+    removeOrganizationMember: build.mutation<
+      { success: boolean },
+      { organizationId: string; userId: string }
+    >({
+      query: ({ organizationId, userId }) => ({
+        url: `/api/v1/organizations/${organizationId}/members/${userId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['UserList', 'OrganizationUsers'],
+    }),
   }),
 });
 
@@ -45,4 +79,7 @@ export const {
   useUpdateOrganizationMutation,
   useGetCalendarsQuery,
   useCreateCalendarMutation,
+  useGetPendingUsersQuery,
+  useAddOrganizationMemberMutation,
+  useRemoveOrganizationMemberMutation,
 } = organizationsApi;

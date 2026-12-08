@@ -17,6 +17,16 @@ export interface InstanceConfig {
   attachmentsEnabled: boolean;
   /** True in demo mode; attachment UI is visible but uploads are blocked. */
   demoMode: boolean;
+  /** True when new users are auto-approved into the single organization (AUTO_APPROVE_USERS=true). */
+  autoApproveUsers: boolean;
+}
+
+/** A user with no organization membership, waiting for admin approval. */
+export interface PendingUser {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
 }
 
 /** What an attachment is attached to. Event occurrence ids are numeric strings. */

@@ -135,7 +135,12 @@ export async function mockOrganizations(
 /** Mocks the instance-config endpoint. Defaults to multi-org mode, attachments disabled. */
 export async function mockInstanceConfig(
   page: Page,
-  config: { multiOrg?: boolean; attachmentsEnabled?: boolean; demoMode?: boolean } = {},
+  config: {
+    multiOrg?: boolean;
+    attachmentsEnabled?: boolean;
+    demoMode?: boolean;
+    autoApproveUsers?: boolean;
+  } = {},
 ): Promise<void> {
   await page.route('**/api/v1/instance-config', route =>
     route.fulfill({
@@ -143,6 +148,7 @@ export async function mockInstanceConfig(
         multiOrg: config.multiOrg ?? true,
         attachmentsEnabled: config.attachmentsEnabled ?? false,
         demoMode: config.demoMode ?? false,
+        autoApproveUsers: config.autoApproveUsers ?? false,
       },
     }),
   );
@@ -556,6 +562,7 @@ export async function mockOrgApis(
     route =>
       route.fulfill({ json: { items: orgUsers, total: orgUsers.length, page: 0, limit: 50 } }),
   );
+  await page.route('**/api/v1/users/pending', route => route.fulfill({ json: [] }));
 }
 
 /**

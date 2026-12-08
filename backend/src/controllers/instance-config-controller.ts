@@ -17,5 +17,6 @@ export async function getInstanceConfigHandler(
     multiOrg: config.multiOrg,
     attachmentsEnabled: isStorageConfigured(),
     demoMode: config.demoMode,
+    autoApproveUsers: config.autoApproveUsers,
   });
 }

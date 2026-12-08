@@ -83,7 +83,9 @@
   "noOrganization": {
     "title": "No Organization",
     "message": "You are not a member of any organization yet. Please contact an administrator to be added to one.",
-    "goHome": "Go home"
+    "waitingForApproval": "Your account has been created, but an administrator needs to approve it before you can access the organization. You can manage your profile and login methods from the account page in the meantime.",
+    "goHome": "Go home",
+    "goToAccount": "Go to account"
   },
   "organization": {
     "editOrganization": "Edit organization",
@@ -229,7 +231,11 @@
     "noEventAssignments": "No event assignments in this date range",
     "fromDate": "From",
     "toDate": "To",
-    "criticalRole": "Critical role"
+    "criticalRole": "Critical role",
+    "pendingUsers": "Pending users",
+    "pendingUsersHint": "These users have logged in but are not yet members of any organization. Approve them to add them to this organization.",
+    "approve": "Approve",
+    "joinedAt": "Signed up"
   },
   "users": {
     "title": "Contacts",

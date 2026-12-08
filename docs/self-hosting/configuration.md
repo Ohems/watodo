@@ -89,6 +89,7 @@ organization name badges (on events, notifications, etc.) are hidden in the UI.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `MULTI_ORG` | `false` | Set to `true` to enable multi-organization mode and show the organization selector and organization name badges |
+| `AUTO_APPROVE_USERS` | `false` | Set to `true` to automatically add first-time logins to the single organization. Only applies when exactly one organization exists. Keep off to require admin approval of new users, so non-public events stay hidden from unapproved accounts |
 
 ## Object storage (optional)
 

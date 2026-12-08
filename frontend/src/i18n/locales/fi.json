@@ -82,8 +82,10 @@
   },
   "noOrganization": {
     "title": "Ei organisaatiota",
-    "message": "Et ole vielä minkään organisaation jäsen. Ota yhteyttä ylläpitäjään päästäksesi mukaan.",
-    "goHome": "Etusivulle"
+    "message": "Et ole vielä minkään organisaation jäsen. Ota yhteyttä ylläpitäjään pyytääksesi organisaatioon lisäämistä.",
+    "waitingForApproval": "Tilisi on luotu, mutta ylläpitäjän tulee hyväksyä se ennen kuin pääset käsiksi organisaatioon. Voit sillä välin hallita profiiliasi ja kirjautumistapojasi tilin asetuksissa.",
+    "goHome": "Etusivulle",
+    "goToAccount": "Siirry tilin asetuksiin"
   },
   "organization": {
     "editOrganization": "Muokkaa organisaatiota",
@@ -229,7 +231,11 @@
     "noEventAssignments": "Ei tapahtumamäärityksiä tällä aikavälillä",
     "fromDate": "Alkaen",
     "toDate": "Päättyen",
-    "criticalRole": "Kriittinen rooli"
+    "criticalRole": "Kriittinen rooli",
+    "pendingUsers": "Odottavat käyttäjät",
+    "pendingUsersHint": "Nämä käyttäjät ovat kirjautuneet sisään, mutta eivät vielä kuulu mihinkään organisaatioon. Hyväksy heidät lisätäksesi heidät tähän organisaatioon.",
+    "approve": "Hyväksy",
+    "joinedAt": "Rekisteröitynyt"
   },
   "users": {
     "title": "Yhteystiedot",
