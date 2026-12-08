@@ -1,6 +1,6 @@
 {
   "name": "@watodo/backend",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Watodo API server - Fastify + TypeScript + Kysely",
   "private": true,
   "type": "module",

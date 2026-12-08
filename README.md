@@ -82,7 +82,7 @@ A prebuilt image (`ohems/watodo` on Docker Hub, published on each release) with 
 
 ## Documentation
 
-The documentation site is built with [VitePress](https://vitepress.dev) from the Markdown files in [`docs/`](docs/) and published to GitHub Pages at <https://ohems.github.io/watodo/> (deployed by `.github/workflows/deploy-docs.yml` on pushes to `master`; run it locally with `npm run docs:dev`).
+The documentation site is built with [VitePress](https://vitepress.dev) from the Markdown files in [`docs/`](docs/) and published to GitHub Pages at <https://ohems.github.io/watodo/> (deployed by `.github/workflows/deploy-docs.yml` on pushes to `main`; run it locally with `npm run docs:dev`).
 
 - [Self-hosting guide](https://ohems.github.io/watodo/self-hosting/) - install, configure and run Watodo yourself
 - [Organization admin guide](https://ohems.github.io/watodo/admin-guide/) - roles and permissions, teams, sites and rooms, work roles, events, staffing, notifications
@@ -92,6 +92,7 @@ For AI assistants, the whole documentation is also served as Markdown following 
 Repository-internal documentation:
 
 - [Events](docs/Events.md) - Recurring event series (rrule), occurrences, exceptions, work role slots, and comments
+- [Release procedures](RELEASE.md) - Checklist for cutting a new release (version bump, checks, GitHub release, Docker image)
 
 ## Project Structure
 

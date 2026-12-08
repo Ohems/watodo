@@ -700,6 +700,20 @@ Key ones:
 - `LOG_ENABLED` - Set to `false` to disable all logging (default: `true`)
 - `LOG_LEVEL` - Pino log level (default: `info`)
 
+## Commit Messages
+
+- Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) from the
+  first release onwards: `type(scope): subject`.
+- The subject is imperative, lowercase, without a trailing period, e.g.
+  `feat(backend): add occurrence rescheduling`.
+- Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+  `ci`, `chore`, `revert`. The scope is optional and free-form (`backend`, `frontend`,
+  `docs`, ...).
+- Mark breaking changes with `!` after the type/scope (e.g. `feat!:`) or a
+  `BREAKING CHANGE:` footer.
+- No enforcement tooling (commitlint, hooks) yet; the convention is followed by habit.
+  Commit messages feed the release notes, see [RELEASE.md](RELEASE.md).
+
 ## Rules and Constraints
 
 - Always run `npm run check:fix` and `npm run test` before finishing work.

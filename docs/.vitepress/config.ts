@@ -67,7 +67,7 @@ export default defineConfig({
     },
     search: { provider: 'local' },
     editLink: {
-      pattern: 'https://github.com/Ohems/watodo/edit/master/docs/:path',
+      pattern: 'https://github.com/Ohems/watodo/edit/main/docs/:path',
       text: 'Edit this page on GitHub',
     },
     lastUpdated: true,

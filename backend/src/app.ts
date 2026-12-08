@@ -69,7 +69,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     openapi: {
       info: {
         title: 'Watodo API Documentation',
-        version: '1.0.0',
+        version: '0.1.0',
       },
       servers: [{ url: config.baseUrl }],
     },
