@@ -1,5 +1,10 @@
+import { configure } from '@testing-library/dom';
 import '@testing-library/jest-dom/vitest';
 import '../i18n/index.js';
+
+// Under full-suite CPU contention the default 1s async query timeout is too
+// tight; wait longer for the deterministic render conditions instead.
+configure({ asyncUtilTimeout: 3000 });
 
 // Mantine's MantineProvider uses window.matchMedia for color scheme detection.
 // jsdom does not implement it, so we provide a minimal mock.

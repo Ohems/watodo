@@ -34,7 +34,7 @@ describe('NoOrganizationPage', () => {
     });
     renderWithProviders(<NoOrganizationPage />);
     expect(await screen.findByText('No Organisation')).toBeInTheDocument();
-    expect(screen.getByText(/administrator needs to approve/i)).toBeInTheDocument();
+    expect(await screen.findByText(/administrator needs to approve/i)).toBeInTheDocument();
   });
 
   it('renders contact-admin message when auto-approve is on', async () => {
@@ -47,6 +47,6 @@ describe('NoOrganizationPage', () => {
     });
     renderWithProviders(<NoOrganizationPage />);
     expect(await screen.findByText('No Organisation')).toBeInTheDocument();
-    expect(screen.getByText(/not a member of any organisation/i)).toBeInTheDocument();
+    expect(await screen.findByText(/not a member of any organisation/i)).toBeInTheDocument();
   });
 });
