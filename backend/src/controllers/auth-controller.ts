@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { config } from '../config.js';
+import { badRequest } from '../http-error.js';
 import { createLogger } from '../logger.js';
 import { getAuth } from '../middleware/auth.js';
 import {
@@ -18,6 +20,21 @@ import { handleNewLogin, logout, startLogin } from '../services/auth-service.js'
 const logger = createLogger('auth-controller');
 
 type ProviderRequest = FastifyRequest<{ Params: { provider: string } }>;
+
+/**
+ * Validates a post-login redirect target: only relative paths (never
+ * protocol-relative `//host`) or absolute URLs on the configured app origin
+ * are allowed, so the OAuth callback cannot be abused as an open redirect.
+ */
+function parseReturnUrl(returnUrl: string): string {
+  if (returnUrl.startsWith('/') && !returnUrl.startsWith('//')) return returnUrl;
+  try {
+    if (new URL(returnUrl).origin === new URL(config.appUrl).origin) return returnUrl;
+  } catch {
+    // Not an absolute URL; rejected below.
+  }
+  throw badRequest('Invalid return URL!');
+}
 
 export async function providersHandler(
   _request: FastifyRequest,
@@ -47,7 +64,7 @@ export async function login(request: ProviderRequest, reply: FastifyReply): Prom
 
   const query = loginQuerySchema.parse(request.query);
   const state = query.state ?? randomUUID();
-  const returnUrl = query.returnUrl ?? '/';
+  const returnUrl = parseReturnUrl(query.returnUrl ?? '/');
   const userAgent = request.headers['user-agent'] ?? '';
 
   logger.debug(`New ${providerId} login flow with return URL ${returnUrl}`);
@@ -111,7 +128,7 @@ export async function linkHandler(request: ProviderRequest, reply: FastifyReply)
   }
 
   const body = linkRequestSchema.parse(request.body ?? {});
-  const returnUrl = body.returnUrl ?? '/account';
+  const returnUrl = parseReturnUrl(body.returnUrl ?? '/account');
   const state = randomUUID();
   const userAgent = request.headers['user-agent'] ?? '';
 

@@ -538,6 +538,16 @@ describe('Account API', () => {
       expect(response.statusCode).toBe(400);
     });
 
+    it('rejects a returnUrl on a foreign origin', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/microsoft/link',
+        headers: { 'x-token': token },
+        payload: { returnUrl: 'https://evil.example.com/phish' },
+      });
+      expect(response.statusCode).toBe(400);
+    });
+
     it('starts an OAuth flow bound to the current user', async () => {
       const state = await startLinkFlow(app, token);
 

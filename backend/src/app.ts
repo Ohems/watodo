@@ -41,8 +41,11 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(helmet);
+  // Only the configured origins (default: APP_URL) may make credentialed
+  // cross-origin requests; reflecting any origin would let arbitrary sites
+  // call the API with the victim's cookie.
   await app.register(cors, {
-    origin: true,
+    origin: config.corsOrigin,
     credentials: true,
   });
   await app.register(rateLimit, {
@@ -91,7 +94,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     const statusCode = error.statusCode ?? 500;
     logger.error({ err: error, url: request.url }, 'Request error');
     return reply.status(statusCode).send({
-      error: error.message || 'Internal Server Error',
+      // Never leak internal error details (e.g. database errors) to
+      // clients; only 4xx messages are safe to pass through.
+      error: statusCode < 500 ? error.message || 'Internal Server Error' : 'Internal Server Error',
       statusCode,
     });
   });

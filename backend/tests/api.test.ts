@@ -27,6 +27,42 @@ describe('Health API', () => {
       expect(body.status).toBe('ok');
       expect(body.timestamp).toBeDefined();
     });
+
+    it('should allow credentialed CORS only from the configured origin', async () => {
+      const allowed = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: { origin: config.appUrl },
+      });
+      expect(allowed.headers['access-control-allow-origin']).toBe(config.appUrl);
+      expect(allowed.headers['access-control-allow-credentials']).toBe('true');
+
+      const foreign = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: { origin: 'https://evil.example.com' },
+      });
+      expect(foreign.headers['access-control-allow-origin']).toBeUndefined();
+    });
+
+    it('should not leak internal error details on 500 responses', async () => {
+      const testApp = await buildApp();
+      testApp.get('/api/v1/trigger-internal-error', async () => {
+        throw new Error('sensitive database detail');
+      });
+      await testApp.ready();
+
+      const response = await testApp.inject({
+        method: 'GET',
+        url: '/api/v1/trigger-internal-error',
+      });
+      expect(response.statusCode).toBe(500);
+      const body = response.json();
+      expect(body.error).toBe('Internal Server Error');
+      expect(JSON.stringify(body)).not.toContain('sensitive database detail');
+
+      await testApp.close();
+    });
   });
 
   it('should return 404 on unknown routes', async () => {
@@ -86,6 +122,34 @@ describe('Auth API', () => {
       });
 
       expect(response.statusCode).toBe(400);
+    });
+
+    it('should return 400 on login with a returnUrl on a foreign origin', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/discord/login?returnUrl=${encodeURIComponent('https://evil.example.com/phish')}`,
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    it('should return 400 on login with a protocol-relative returnUrl', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/discord/login?returnUrl=${encodeURIComponent('//evil.example.com')}`,
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    it('should accept a returnUrl on the configured app origin', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/discord/login?returnUrl=${encodeURIComponent(config.appUrl)}`,
+      });
+
+      // 302 if Redis is available, 500 if not; the returnUrl itself must pass validation
+      expect([302, 500]).toContain(response.statusCode);
     });
 
     it('should redirect to the provider on login for each supported provider (or 500 if Redis unavailable)', async () => {
