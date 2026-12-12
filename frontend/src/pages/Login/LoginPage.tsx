@@ -1,7 +1,7 @@
-import { Alert, Box, Button, Center, Loader, Paper, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Box, Button, Center, Loader, Paper, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
   api,
   getApiErrorMessage,
@@ -107,6 +107,11 @@ function LoginPage() {
             </>
           )}
         </Stack>
+        <Text ta="center" size="sm" c="dimmed">
+          <Anchor component={RouterLink} to="/privacy">
+            {t('privacy.title')}
+          </Anchor>
+        </Text>
       </Paper>
     </Center>
   );

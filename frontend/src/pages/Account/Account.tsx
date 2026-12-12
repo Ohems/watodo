@@ -1,5 +1,6 @@
 import {
   Alert,
+  Anchor,
   Box,
   Button,
   Center,
@@ -14,7 +15,7 @@ import {
 } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
   getApiErrorMessage,
   useGetAuthAccountsQuery,
@@ -514,6 +515,14 @@ function AccountPage() {
         <Button variant="outline" color="red" onClick={() => setDeleteDialogOpen(true)}>
           {t('account.deleteAccount')}
         </Button>
+      </Paper>
+
+      <Paper shadow="sm" p="lg" mt="lg" withBorder>
+        <Text size="sm" c="dimmed">
+          <Anchor component={RouterLink} to="/privacy">
+            {t('privacy.title')}
+          </Anchor>
+        </Text>
       </Paper>
 
       <Modal

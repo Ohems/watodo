@@ -74,6 +74,34 @@
     "enterDemo": "Enter demo mode",
     "demoDescription": "Explore Watodo with pre-loaded demo data. Changes are reset periodically."
   },
+  "privacy": {
+    "title": "Privacy notice",
+    "intro": "This notice explains which personal data this Watodo instance processes, for what purposes, and which rights you have. The operator of this instance is the data controller; contact them through the channels of your organisation.",
+    "data": {
+      "title": "Data we process",
+      "body": "Your name and email address from the login provider (Discord, Google or Microsoft), the provider account ID, profile picture and attachments you upload, event assignments, comments, absences, notification preferences, web push subscription endpoints, session tokens, and technical logs (IP address, user agent) used for security and rate limiting."
+    },
+    "purposes": {
+      "title": "Purposes and legal basis",
+      "body": "We process your data to provide the service (managing events, teams and responsibilities), to authenticate you, and to send you the notifications you enabled. The legal basis is the performance of the agreement with you as a user (GDPR Art. 6(1)(b)) and our legitimate interest in keeping the service secure and available (Art. 6(1)(f))."
+    },
+    "thirdParties": {
+      "title": "Third-party services",
+      "body": "Depending on the instance configuration, data is shared with the configured login providers (Discord, Google, Microsoft) for authentication, with the configured email provider to deliver notification emails, with the web push service to deliver push notifications, and with the configured S3-compatible object storage for attachments. The instance operator chooses these providers; ask them for details."
+    },
+    "retention": {
+      "title": "Retention",
+      "body": "Your account data is kept until you delete your account. Session tokens are deleted on logout or when they expire, and technical logs are kept only as long as needed for security. You can delete your account at any time on the Account page, which permanently removes your personal data."
+    },
+    "rights": {
+      "title": "Your rights",
+      "body": "You have the right to access, rectify and erase your personal data, to restrict or object to processing, to data portability, and to lodge a complaint with your national supervisory authority. You can edit your profile and delete your account yourself on the Account page; for other requests, contact the instance operator."
+    },
+    "security": {
+      "title": "Security",
+      "body": "The app uses an httpOnly session cookie, encrypted connections when the instance is served over HTTPS, and rate limiting. Security researchers can find our contact details in /.well-known/security.txt."
+    }
+  },
   "error": {
     "oops": "Oops!",
     "unexpected": "An unexpected error has occurred.",

@@ -74,6 +74,34 @@
     "enterDemo": "Siirry demotilaan",
     "demoDescription": "Tutustu Watodoon valmiiksi ladatulla demodatalla. Muutokset nollataan ajoittain."
   },
+  "privacy": {
+    "title": "Tietosuojailmoitus",
+    "intro": "Tämä ilmoitus kertoo, mitä henkilötietoja tämä Watodo-instanssi käsittelee, mihin tarkoituksiin ja mitkä oikeutesi ovat. Instanssin ylläpitäjä on rekisterinpitäjä; ota yhteyttä organisaatiosi kautta.",
+    "data": {
+      "title": "Käsittelemämme tiedot",
+      "body": "Nimesi ja sähköpostiosoitteesi kirjautumispalveluntarjoajalta (Discord, Google tai Microsoft), palveluntarjoajan tilitunnus, profiilikuva ja ladatut liitteet, tapahtumamääräykset, kommentit, poissaolot, ilmoitusasetukset, web push -tilausosoitteet, istuntotunnukset sekä tekniset lokit (IP-osoite, user agent), joita käytetään tietoturvaan ja kuormituksen rajoittamiseen."
+    },
+    "purposes": {
+      "title": "Käsittelyn tarkoitukset ja oikeusperusteet",
+      "body": "Käsittelemme tietojasi palvelun tarjoamiseksi (tapahtumien, tiimien ja vastuiden hallinta), tunnistautumiseen sekä valitsemiesi ilmoitusten lähettämiseen. Oikeusperusteena on kanssasi tehdyn sopimuksen täyttäminen (GDPR 6 artikla 1 kohta b) ja oikeutettu etumme pitää palvelu turvallisena ja käytettävänä (6 artikla 1 kohta f)."
+    },
+    "thirdParties": {
+      "title": "Kolmannen osapuolen palvelut",
+      "body": "Instanssin asetuksista riippuen tietoja jaetaan määritettyjen kirjautumispalveluntarjoajien (Discord, Google, Microsoft) kanssa tunnistautumista varten, määritetyn sähköpostipalvelun kanssa ilmoitussähköpostien lähettämiseen, web push -palvelun kanssa push-ilmoituksia varten ja määritetyn S3-yhteensopivan objektitallennuksen kanssa liitteitä varten. Instanssin ylläpitäjä valitsee nämä palvelut; kysy lisätietoja ylläpitäjältä."
+    },
+    "retention": {
+      "title": "Säilytysaika",
+      "body": "Tilitietojasi säilytetään, kunnes poistat tilisi. Istuntotunnukset poistetaan uloskirjautumisen yhteydessä tai vanhentuessaan, ja teknisiä lokeja säilytetään vain tietoturvan kannalta tarvittavan ajan. Voit poistaa tilisi milloin tahansa Tilisi-sivulta, jolloin henkilötietosi poistetaan pysyvästi."
+    },
+    "rights": {
+      "title": "Oikeutesi",
+      "body": "Sinulla on oikeus tarkastaa, oikaista ja poistaa henkilötietosi, rajoittaa tai vastustaa käsittelyä, saada tietosi siirrettävässä muodossa sekä tehdä valitus kansalliselle valvontaviranomaiselle. Voit muokata profiiliasi ja poistaa tilisi itse Tilisi-sivulla; muita pyyntöjä varten ota yhteyttä instanssin ylläpitäjään."
+    },
+    "security": {
+      "title": "Tietoturva",
+      "body": "Sovellus käyttää httpOnly-istuntoevästettä, salattuja yhteyksiä kun instanssi toimii HTTPS:n yli sekä kuormituksen rajoitusta. Tietoturvatutkijat löytävät yhteystietomme osoitteesta /.well-known/security.txt."
+    }
+  },
   "error": {
     "oops": "Hups!",
     "unexpected": "Tapahtui odottamaton virhe.",

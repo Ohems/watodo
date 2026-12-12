@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { mockApi } from '../test/api-mock.js';
 import { renderWithProviders } from '../test/test-utils.js';
 import NoOrganizationPage from './NoOrganizationPage/NoOrganizationPage.js';
+import PrivacyPage from './Privacy/PrivacyPage.js';
 
 describe('ErrorPage', () => {
   it('renders error message', async () => {
@@ -48,5 +49,22 @@ describe('NoOrganizationPage', () => {
     renderWithProviders(<NoOrganizationPage />);
     expect(await screen.findByText('No Organisation')).toBeInTheDocument();
     expect(await screen.findByText(/not a member of any organisation/i)).toBeInTheDocument();
+  });
+});
+
+describe('PrivacyPage', () => {
+  it('renders the privacy notice with all sections', async () => {
+    renderWithProviders(<PrivacyPage />);
+    expect(await screen.findByRole('heading', { name: 'Privacy notice' })).toBeInTheDocument();
+    for (const section of [
+      'Data we process',
+      'Purposes and legal basis',
+      'Third-party services',
+      'Retention',
+      'Your rights',
+      'Security',
+    ]) {
+      expect(screen.getByRole('heading', { name: section })).toBeInTheDocument();
+    }
   });
 });

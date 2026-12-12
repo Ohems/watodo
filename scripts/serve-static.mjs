@@ -11,6 +11,20 @@ import { fileURLToPath } from 'node:url';
 const distDir = resolve(fileURLToPath(new URL('../frontend/dist', import.meta.url)));
 const webPort = Number(process.env.WEB_PORT ?? 8080);
 const apiUrl = new URL(process.env.API_URL ?? 'http://127.0.0.1:3000');
+// security.txt is generated at runtime so a deployment can set its own
+// security contact via SECURITY_CONTACT without rebuilding the image
+// (RFC 9116; Expires is always one year out).
+const securityContact = process.env.SECURITY_CONTACT ?? 'mailto:security@example.com';
+
+function serveSecurityTxt(res) {
+  const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+  const body = `Contact: ${securityContact}\nExpires: ${expires}\nPreferred-Languages: en, fi\n`;
+  res.writeHead(200, {
+    'content-type': 'text/plain; charset=utf-8',
+    'cache-control': 'no-cache',
+  });
+  res.end(body);
+}
 
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
@@ -72,6 +86,10 @@ function serveStatic(res, pathname) {
 
 const server = createServer((req, res) => {
   const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+  if (pathname === '/.well-known/security.txt') {
+    serveSecurityTxt(res);
+    return;
+  }
   if (
     pathname === '/api' ||
     pathname.startsWith('/api/') ||

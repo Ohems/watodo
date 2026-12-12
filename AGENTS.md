@@ -399,6 +399,7 @@ frontend/src/
     ├── Organization/     # Org general, sites/rooms, work roles, users
     ├── ErrorPage/        # Error page (uses useRouteError)
     ├── Login/            # Login screen (shown when unauthenticated)
+    ├── Privacy/          # Public privacy notice at /privacy (reachable without auth)
     └── NoOrganizationPage/ # Shown when user has no organization
 ```
 
@@ -692,7 +693,8 @@ Key ones:
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` - Google OAuth credentials
 - `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` - Microsoft OAuth credentials
 - `BASE_URL` - Public URL of the backend (used for OAuth redirect)
-- `APP_URL` - Public URL of the web app (used for links inside notification emails)
+- `APP_URL` - Public URL of the web app (used for links inside notification emails; also the default CORS origin)
+- `SECURITY_CONTACT` - Security contact published in `/.well-known/security.txt` (generated at container start in the Docker image)
 - `MULTI_ORG` - Set to `true` to enable multi-organization mode (default: single-org mode, which hides the organization selector and organization name badges in the UI)
 - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` - Web push (VAPID) keys, generate once with `npx web-push generate-vapid-keys`; empty keys disable push delivery. Production must be served over HTTPS, and iOS requires the installed PWA (iOS 16.4+)
 - `MAIL_PROVIDER` / `MAIL_FROM` - Email delivery backend (`resend` | `mailgun` | `usesend` | `smtp`) and sender address; unset `MAIL_PROVIDER` disables email delivery. Per-provider credentials: `RESEND_API_KEY`; `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` / `MAILGUN_REGION`; `USESEND_API_KEY` / `USESEND_BASE_URL` (self-hosted useSend); `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` (needs the optional `nodemailer` dependency)

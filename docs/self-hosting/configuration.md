@@ -23,6 +23,7 @@ override them).
 | `BASE_URL` | `http://localhost:3000` | Public URL of the backend; used to build OAuth redirect URLs |
 | `APP_URL` | `http://localhost:5173` | Public URL of the web app; used for links inside notification emails and as the default allowed CORS origin |
 | `CORS_ORIGIN` | value of `APP_URL` | Comma-separated list of origins allowed to make credentialed cross-origin API requests (CORS). Set only when the frontend is hosted on a different origin than the API; never a wildcard |
+| `SECURITY_CONTACT` | `mailto:security@example.com` | Security contact published in `/.well-known/security.txt` (RFC 9116). In the Docker image the file is generated at container start, so set your own contact here without rebuilding |
 | `BODY_LIMIT_BYTES` | `1048576` (1 MB) | Maximum request body size; larger requests are rejected with 413 |
 | `REQUEST_TIMEOUT_MS` | `30000` (30 s) | Requests taking longer than this are terminated |
 | `TRUSTED_PROXY_IPS` | unset | Comma-separated IPs/CIDRs of reverse proxies trusted for `X-Forwarded-For` (used for rate-limit keys). When unset, no proxy is trusted, so the header cannot be spoofed to bypass rate limits. Set this when running behind a reverse proxy |
