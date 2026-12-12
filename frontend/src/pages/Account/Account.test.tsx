@@ -1,6 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getToken, setToken } from '../../api/index.js';
 import i18n from '../../i18n/index.js';
 import { type MockApi, mockApi } from '../../test/api-mock.js';
 import { renderWithProviders } from '../../test/test-utils.js';
@@ -752,7 +751,6 @@ describe('AccountPage', () => {
   });
 
   it('deletes the account after confirmation', async () => {
-    setToken('test-token');
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
@@ -763,19 +761,14 @@ describe('AccountPage', () => {
     await waitFor(() => {
       expect(mock.callCount('DELETE', '/api/v1/users/@me')).toBe(1);
     });
-    await waitFor(() => {
-      expect(getToken()).toBeNull();
-    });
   });
 
   it('keeps the account when the deletion is cancelled', async () => {
-    setToken('test-token');
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
 
     expect(mock.callCount('DELETE', '/api/v1/users/@me')).toBe(0);
-    expect(getToken()).toBe('test-token');
   });
 });

@@ -59,7 +59,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     unlinkAuthAccountHandler,
   );
 
-  app.get('/api/v1/users/list', getUserListHandler);
+  app.get('/api/v1/users/list', { preHandler: requirePermissions() }, getUserListHandler);
 
   app.get<UserParams>(
     '/api/v1/users/:userId',

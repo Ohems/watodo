@@ -43,12 +43,12 @@ const mockOrganization = {
 };
 
 /**
- * Stubs every API call the calendar page needs and injects an auth token so
+ * Stubs every API call the calendar page needs and injects an auth cookie so
  * the app renders the calendar instead of the login screen.
  */
 async function mockApi(page: Page, user: typeof mockUser = mockUser) {
   await page.addInitScript(() => {
-    localStorage.setItem('watodo_token', 'e2e-test-token');
+    document.cookie = 'token=e2e-test-token; path=/';
   });
   // More specific routes are registered after the generic ones because
   // Playwright matches routes in reverse registration order.

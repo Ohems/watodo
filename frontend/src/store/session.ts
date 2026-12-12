@@ -1,11 +1,12 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
-import { api, authApi, clearToken, usersApi } from '../api/index.js';
+import { api, authApi, usersApi } from '../api/index.js';
 import type { AppDispatch } from './index.js';
 
 /**
- * Logs out on the server (best effort) and clears the local session and the
- * cached API state. Resetting the API state makes the active current-user
- * query refetch without a token, which switches the app to the login screen.
+ * Logs out on the server (best effort) and resets the cached API state. The
+ * server clears the httpOnly auth cookie; resetting the API state makes the
+ * active current-user query refetch without a valid session, which switches the
+ * app to the login screen.
  */
 export const logout = createAsyncThunk<void, void, { dispatch: AppDispatch }>(
   'user/logout',
@@ -15,7 +16,6 @@ export const logout = createAsyncThunk<void, void, { dispatch: AppDispatch }>(
     } catch {
       // Log out locally even when the server call fails.
     }
-    clearToken();
     dispatch(api.util.resetApiState());
   },
 );
@@ -25,7 +25,6 @@ export const deleteCurrentUser = createAsyncThunk<void, void, { dispatch: AppDis
   'user/deleteCurrentUser',
   async (_, { dispatch }) => {
     await dispatch(usersApi.endpoints.deleteCurrentUser.initiate()).unwrap();
-    clearToken();
     dispatch(api.util.resetApiState());
   },
 );

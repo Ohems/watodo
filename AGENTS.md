@@ -42,7 +42,7 @@ table is seeded before each test file runs.
 ```
 
 The backend runs on port 3000, the frontend on port 5173 (with API proxy to :3000).
-API docs (Swagger) are available at `http://localhost:3000/docs`.
+API docs (Swagger) are available at `http://localhost:3000/docs` (admin permission required).
 
 ## Commands
 
@@ -223,9 +223,9 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 - `GET /api/v1/auth/:provider/login` - Start OAuth flow (discord, google, microsoft)
 - `GET /api/v1/auth/:provider/callback` - OAuth callback
 - `POST /api/v1/auth/:provider/link` - Start an OAuth flow that connects another login method to the current account (auth required)
-- `GET /api/v1/auth/logout` - Logout
+- `POST /api/v1/auth/logout` - Logout (POST only, so it cannot be triggered by a cross-site navigation)
 - `GET /api/v1/users` - List users with permissions (paginated, `user-management:read`)
-- `GET /api/v1/users/list` - Simple user list (id + name, no auth). With `start`/`end` ISO-datetime query params, each item also has `hasAbsence` (an absence overlaps that range), used to mark unavailable users in the assignment dropdown, and `assignmentCount` (work role assignments overlapping that range, used by the staffing view)
+- `GET /api/v1/users/list` - Simple user list (id + name, auth required). With `start`/`end` ISO-datetime query params, each item also has `hasAbsence` (an absence overlaps that range), used to mark unavailable users in the assignment dropdown, and `assignmentCount` (work role assignments overlapping that range, used by the staffing view)
 - `GET /api/v1/organizations/:organizationId/staffing/workload` - Per-user staffing workload of an organization over `start`/`end` (optional `siteId`/`roomId`/`teamId` filters; `events:read`): each member has `assignmentCount`, `hours` (sum of effective occurrence durations), `criticalAssignmentCount`, `hasAbsence` and weekly `weeks` buckets for the workload matrix on the staffing page
 - `GET /api/v1/users/@me` - Current user with permissions (auth required)
 - `PATCH /api/v1/users/@me` - Update own personal information (auth required)
@@ -418,10 +418,11 @@ frontend/src/
   (`useGetCurrentUserQuery`, `useUpdateTeamMutation`, ...); RTK Query deduplicates
   concurrent requests for the same cache key and caches results, so `React.StrictMode`
   double effects do not cause duplicate requests. Queries declare `providesTags`
-  and mutations `invalidatesTags` for automatic refetching. The base query reads
-  the auth token from localStorage and sends it as the `x-token` header. Use
-  `skipToken` as the hook argument to skip a query conditionally, and
-  `getApiErrorMessage(error)` to display a mutation/query error.
+  and mutations `invalidatesTags` for automatic refetching. Auth is cookie-only:
+  the backend sets an httpOnly `token` cookie on login (and clears it on logout),
+  and same-origin requests send it automatically, so the token is never stored in
+  localStorage. Use `skipToken` as the hook argument to skip a query conditionally,
+  and `getApiErrorMessage(error)` to display a mutation/query error.
 - **Loading and error states**: Every page or component that displays data fetched from the
   backend must render all three query states explicitly instead of showing empty data. While a
   request is still pending (`isLoading` with no data yet) show a loading indicator (e.g. a

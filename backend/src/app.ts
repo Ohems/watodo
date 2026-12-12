@@ -9,6 +9,8 @@ import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { config } from './config.js';
 import { logger } from './logger.js';
+import { requirePermissions } from './middleware/auth.js';
+import { PERMISSIONS } from './permissions.js';
 import { registerRoutes } from './routes/index.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -78,8 +80,15 @@ export async function buildApp(): Promise<FastifyInstance> {
     },
   });
 
-  await app.register(swaggerUi, {
-    routePrefix: '/docs',
+  // The API docs expose the full API surface, so they sit behind an auth gate
+  // (admin permission) instead of being public on a real deployment. The hook
+  // is added inside an encapsulated context so it applies only to the
+  // swagger-ui routes (including the /docs/json spec), not the whole app.
+  await app.register(async docsApp => {
+    docsApp.addHook('preHandler', requirePermissions(PERMISSIONS.ADMIN));
+    await docsApp.register(swaggerUi, {
+      routePrefix: '/docs',
+    });
   });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {

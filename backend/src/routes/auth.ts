@@ -21,5 +21,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: requirePermissions() },
     linkHandler,
   );
-  app.get('/api/v1/auth/logout', logoutHandler);
+  // POST, not GET: logout is state-changing and must not be triggerable by a
+  // cross-site top-level navigation (which sends SameSite=Lax cookies).
+  app.post('/api/v1/auth/logout', logoutHandler);
 }

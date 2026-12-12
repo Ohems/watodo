@@ -112,10 +112,10 @@ export const ORG_ID = 'org-1';
 // API mocking helpers
 // ---------------------------------------------------------------------------
 
-/** Sets the auth token in localStorage before any page script runs. */
+/** Sets the auth cookie before any page script runs (the app uses cookie-only auth). */
 export async function setAuthToken(page: Page, token = 'e2e-test-token'): Promise<void> {
   await page.addInitScript(t => {
-    localStorage.setItem('watodo_token', t);
+    document.cookie = `token=${t}; path=/`;
   }, token);
 }
 

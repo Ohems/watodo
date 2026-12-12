@@ -1,24 +1,13 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import i18n from '../i18n/index.js';
 
-const TOKEN_KEY = 'watodo_token';
-
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
-}
-
-export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
-}
-
-/** Builds the login URL for an OAuth provider (the browser navigates there). */
-export function getLoginUrl(provider: string, state?: string, returnUrl?: string): string {
+/**
+ * Builds the login URL for an OAuth provider (the browser navigates there).
+ * No state parameter: the backend always generates the OAuth state itself
+ * and binds it to the browser with a cookie.
+ */
+export function getLoginUrl(provider: string, returnUrl?: string): string {
   const params = new URLSearchParams();
-  if (state) params.set('state', state);
   if (returnUrl) params.set('returnUrl', returnUrl);
   return `/api/v1/auth/${provider}/login?${params.toString()}`;
 }
@@ -76,11 +65,10 @@ export const api = createApi({
     // An absolute base URL is required because fetchBaseQuery builds a Request
     // object, which rejects relative URLs outside the browser.
     baseUrl: window.location.origin,
-    prepareHeaders: headers => {
-      const token = getToken();
-      if (token) headers.set('x-token', token);
-      return headers;
-    },
+    // Auth is cookie-only: the backend sets an httpOnly `token` cookie on login
+    // and clears it on logout. Same-origin requests send it automatically, so
+    // the token never lives in XSS-readable storage like localStorage.
+    credentials: 'same-origin',
   }),
   // Data is fetched on mount and on navigation; refetching on window focus or
   // reconnect would fire requests the app does not need.

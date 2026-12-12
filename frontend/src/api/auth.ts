@@ -8,7 +8,8 @@ export const authApi = api.injectEndpoints({
       providesTags: ['AuthProviders'],
     }),
     logout: build.mutation<void, void>({
-      query: () => '/api/v1/auth/logout',
+      // POST: logout is state-changing and must not be a GET.
+      query: () => ({ url: '/api/v1/auth/logout', method: 'POST' }),
     }),
     /** Starts an OAuth flow that connects the provider to the current account. */
     startLink: build.mutation<

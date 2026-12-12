@@ -6,7 +6,6 @@ import {
   api,
   getApiErrorMessage,
   getLoginUrl,
-  setToken,
   useEnterDemoMutation,
   useGetAuthProvidersQuery,
   useGetDemoStatusQuery,
@@ -35,11 +34,11 @@ function LoginPage() {
   const handleEnterDemo = async () => {
     setDemoLocalError(null);
     try {
-      const result = await enterDemo().unwrap();
-      setToken(result.token);
-      // The current-user query already resolved with an error (no token at page
-      // load); reset the API state so it refetches with the new token and the
-      // app switches from the login page to the main UI.
+      // The backend sets the session as an httpOnly cookie on this response.
+      await enterDemo().unwrap();
+      // The current-user query already resolved with an error (no session at
+      // page load); reset the API state so it refetches with the new cookie
+      // and the app switches from the login page to the main UI.
       dispatch(api.util.resetApiState());
       navigate('/');
     } catch (error) {
@@ -97,7 +96,7 @@ function LoginPage() {
                   <Button
                     key={provider.id}
                     component="a"
-                    href={getLoginUrl(provider.id, undefined, returnUrl)}
+                    href={getLoginUrl(provider.id, returnUrl)}
                     variant="outline"
                     fullWidth
                   >

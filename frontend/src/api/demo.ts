@@ -4,8 +4,9 @@ export interface DemoStatus {
   demo: boolean;
 }
 
+// The session token itself is not part of the response: the backend sets
+// it as an httpOnly cookie.
 export interface DemoEnterResult {
-  token: string;
   userId: string;
   userName: string;
 }

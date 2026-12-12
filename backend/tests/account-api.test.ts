@@ -93,6 +93,8 @@ async function startLinkFlow(
   const { authorizationUrl } = response.json();
   const state = new URL(authorizationUrl).searchParams.get('state');
   if (!state) throw new Error('No state in the authorization URL');
+  // The state is also bound to the browser via a short-lived httpOnly cookie.
+  expect(response.headers['set-cookie']).toContain(`oauth_state=${state}`);
   return state;
 }
 
@@ -572,12 +574,14 @@ describe('Account API', () => {
       const response = await app.inject({
         method: 'GET',
         url: `/api/v1/auth/microsoft/callback?code=login-code&state=${state}`,
+        cookies: { oauth_state: state },
       });
 
-      // No new login session is created: no cookie, no new access token.
+      // No new login session is created: no token cookie, no new access token.
       expect(response.statusCode).toBe(302);
       expect(response.headers.location).toBe('/account');
-      expect(response.headers['set-cookie']).toBeUndefined();
+      const setCookie = response.headers['set-cookie'];
+      expect(setCookie === undefined || !setCookie.includes('token=')).toBe(true);
       expect(await countAccessTokens(userId)).toBe(tokensBefore);
 
       const accounts = await listAuthAccounts(userId);
@@ -612,6 +616,7 @@ describe('Account API', () => {
       const response = await app.inject({
         method: 'GET',
         url: `/api/v1/auth/discord/callback?code=login-code&state=${state}`,
+        cookies: { oauth_state: state },
       });
 
       expect(response.statusCode).toBe(302);
@@ -619,10 +624,12 @@ describe('Account API', () => {
       expect(location.startsWith('/account?linkError=')).toBe(true);
       expect(decodeURIComponent(location)).toContain('already connected to a different user');
 
-      // Nothing was linked and no session was created.
+      // Nothing was linked and no session was created (the set-cookie header
+      // only clears the one-time oauth_state cookie, it never sets a token).
       const accounts = await listAuthAccounts(userId);
       expect(accounts.map(account => account.provider)).toEqual(['discord', 'google']);
-      expect(response.headers['set-cookie']).toBeUndefined();
+      const setCookie = response.headers['set-cookie'];
+      expect(setCookie === undefined || !setCookie.includes('token=')).toBe(true);
     });
 
     it('reports an expired linking session', async () => {
@@ -642,6 +649,7 @@ describe('Account API', () => {
       const response = await app.inject({
         method: 'GET',
         url: `/api/v1/auth/microsoft/callback?code=login-code&state=${state}`,
+        cookies: { oauth_state: state },
       });
 
       expect(response.statusCode).toBe(302);

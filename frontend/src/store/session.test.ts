@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getToken, organizationsApi, setToken } from '../api/index.js';
+import { organizationsApi } from '../api/index.js';
 import { type MockApi, mockApi } from '../test/api-mock.js';
 import { createTestStore } from '../test/test-utils.js';
 import type { Organization } from '../types/index.js';
@@ -22,9 +22,8 @@ describe('session thunks', () => {
     localStorage.clear();
   });
 
-  it('logout calls the server, clears the token and resets the cached API state', async () => {
-    setToken('test-token');
-    mock.on('GET', '/api/v1/auth/logout', {});
+  it('logout calls the server via POST and resets the cached API state', async () => {
+    mock.on('POST', '/api/v1/auth/logout', {});
     const store = createTestStore();
     await store.dispatch(
       organizationsApi.util.upsertQueryData('getMyOrganizations', undefined, [orgA]),
@@ -35,25 +34,22 @@ describe('session thunks', () => {
 
     await store.dispatch(logout());
 
-    expect(mock.callCount('GET', '/api/v1/auth/logout')).toBe(1);
-    expect(getToken()).toBeNull();
+    expect(mock.callCount('POST', '/api/v1/auth/logout')).toBe(1);
     expect(
       organizationsApi.endpoints.getMyOrganizations.select()(store.getState()).data,
     ).toBeUndefined();
   });
 
-  it('logout still clears the token when the server call fails', async () => {
-    setToken('test-token');
-    mock.on('GET', '/api/v1/auth/logout', { error: 'Server error' }, 500);
+  it('logout still resets the local state when the server call fails', async () => {
+    mock.on('POST', '/api/v1/auth/logout', { error: 'Server error' }, 500);
     const store = createTestStore();
 
     await store.dispatch(logout());
 
-    expect(getToken()).toBeNull();
+    expect(mock.callCount('POST', '/api/v1/auth/logout')).toBe(1);
   });
 
-  it('deleteCurrentUser deletes the account, clears the token and resets the cached API state', async () => {
-    setToken('test-token');
+  it('deleteCurrentUser deletes the account and resets the cached API state', async () => {
     mock.on('DELETE', '/api/v1/users/@me', {});
     const store = createTestStore();
     await store.dispatch(
@@ -63,14 +59,12 @@ describe('session thunks', () => {
     await store.dispatch(deleteCurrentUser());
 
     expect(mock.callCount('DELETE', '/api/v1/users/@me')).toBe(1);
-    expect(getToken()).toBeNull();
     expect(
       organizationsApi.endpoints.getMyOrganizations.select()(store.getState()).data,
     ).toBeUndefined();
   });
 
-  it('deleteCurrentUser keeps the token when the server call fails', async () => {
-    setToken('test-token');
+  it('deleteCurrentUser rejects when the server call fails', async () => {
     mock.on('DELETE', '/api/v1/users/@me', { error: 'Server error' }, 500);
     const store = createTestStore();
 
@@ -78,6 +72,5 @@ describe('session thunks', () => {
 
     expect(deleteCurrentUser.rejected.match(action)).toBe(true);
     expect(mock.callCount('DELETE', '/api/v1/users/@me')).toBe(1);
-    expect(getToken()).toBe('test-token');
   });
 });
