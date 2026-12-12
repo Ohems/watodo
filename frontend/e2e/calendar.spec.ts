@@ -48,6 +48,7 @@ const mockOrganization = {
  */
 async function mockApi(page: Page, user: typeof mockUser = mockUser) {
   await page.addInitScript(() => {
+    // biome-ignore lint/suspicious/noDocumentCookie: test setup sets the auth cookie directly
     document.cookie = 'token=e2e-test-token; path=/';
   });
   // More specific routes are registered after the generic ones because

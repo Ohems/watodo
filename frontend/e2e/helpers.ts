@@ -115,6 +115,7 @@ export const ORG_ID = 'org-1';
 /** Sets the auth cookie before any page script runs (the app uses cookie-only auth). */
 export async function setAuthToken(page: Page, token = 'e2e-test-token'): Promise<void> {
   await page.addInitScript(t => {
+    // biome-ignore lint/suspicious/noDocumentCookie: test setup sets the auth cookie directly
     document.cookie = `token=${t}; path=/`;
   }, token);
 }

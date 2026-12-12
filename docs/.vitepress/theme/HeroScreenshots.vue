@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { useData } from 'vitepress';
+import { computed } from 'vue';
 
 const { site } = useData();
+// biome-ignore lint/correctness/noUnusedVariables: used in the template below
 const base = site.value.base;
 
 // Front to back: the first entry is fully opaque and rendered on top.
@@ -14,6 +15,7 @@ const screenshots = [
 ];
 
 // Rendered back to front so DOM order matches the visual stacking.
+// biome-ignore lint/correctness/noUnusedVariables: used in the template below
 const stack = computed(() => [...screenshots].reverse());
 </script>
 
