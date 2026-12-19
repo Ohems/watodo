@@ -1,3 +1,7 @@
+# Local only files
+localdocs/
+LOCAL.md
+
 # Dependencies
 node_modules/
 
