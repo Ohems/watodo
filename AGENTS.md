@@ -393,8 +393,9 @@ frontend/src/
     │                     # rows, unfilled slots, workload matrix, available volunteers)
     ├── UserList/         # User list (Contacts)
     ├── UserProfile/      # User profile detail
-    ├── Account/          # Account page: personal info, login methods, account deletion
-    ├── Profile/          # Personal profile: manage work roles and certifications
+    ├── Account/          # Account page: preferences, notification settings, calendar feed,
+    │                     # login methods, account deletion
+    ├── Profile/          # Personal profile: personal information, work roles, certifications
     ├── Teams/            # Team list + team management
     ├── Organization/     # Org general, sites/rooms, work roles, users
     ├── ErrorPage/        # Error page (uses useRouteError)

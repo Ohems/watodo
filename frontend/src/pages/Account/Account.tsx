@@ -25,21 +25,12 @@ import {
   useUnlinkAuthAccountMutation,
   useUpdateCurrentUserMutation,
 } from '../../api/index.js';
-import { ProfilePicture } from '../../components/Attachments/index.js';
-import EditField from '../../components/EditField/EditField.js';
 import { QueryError } from '../../components/QueryState/index.js';
 import { useAppDispatch } from '../../hooks/redux.js';
 import { useFormatters } from '../../hooks/use-formatters.js';
 import { LANGUAGE_LABELS, type Language, SUPPORTED_LANGUAGES } from '../../i18n/index.js';
 import { deleteCurrentUser } from '../../store/session.js';
-import type {
-  DateFormat,
-  FieldErrors,
-  TimeFormat,
-  UserSelfUpdate,
-  WeekStart,
-} from '../../types/index.js';
-import { validateUserSelfUpdate } from '../../validation.js';
+import type { DateFormat, TimeFormat, WeekStart } from '../../types/index.js';
 import CalendarFeedCard from './CalendarFeedCard.js';
 import NotificationSettingsCard from './NotificationSettingsCard.js';
 
@@ -59,15 +50,11 @@ function AccountPage() {
   const { data: currentUser } = useGetCurrentUserQuery();
   const { data: authAccounts = [], isError: authAccountsError } = useGetAuthAccountsQuery();
   const { data: providersData, isError: providersError } = useGetAuthProvidersQuery();
-  const [updateCurrentUser, { isLoading: saving }] = useUpdateCurrentUserMutation();
+  const [updateCurrentUser] = useUpdateCurrentUserMutation();
   const [startLink] = useStartLinkMutation();
   const [unlinkAuthAccount] = useUnlinkAuthAccountMutation();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [editing, setEditing] = useState(false);
-  const [editData, setEditData] = useState<UserSelfUpdate>({});
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [profileError, setProfileError] = useState<string | null>(null);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -99,59 +86,6 @@ function AccountPage() {
 
   const configuredProviders = (providers ?? []).filter(provider => provider.configured);
   const canDisconnect = authAccounts.length > 1;
-
-  const startEditing = () => {
-    setEditData({
-      name: currentUser.name,
-      email: currentUser.email,
-      description: currentUser.description,
-      phoneNumber: currentUser.phoneNumber ?? '',
-    });
-    setProfileError(null);
-    setFieldErrors({});
-    setEditing(true);
-  };
-
-  const handleCancel = () => {
-    setEditing(false);
-    setEditData({});
-    setFieldErrors({});
-  };
-
-  const updateField = (field: keyof UserSelfUpdate, value: string) => {
-    setEditData(prev => ({ ...prev, [field]: value }));
-    setFieldErrors(prev => {
-      if (!(field in prev)) return prev;
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
-  };
-
-  const handleSave = async () => {
-    setProfileError(null);
-    // An empty phone field clears the number.
-    const phoneNumber = editData.phoneNumber?.trim();
-    const data: UserSelfUpdate = {
-      ...editData,
-      phoneNumber: phoneNumber ? phoneNumber : null,
-    };
-    const validationErrors = validateUserSelfUpdate(data, t);
-    if (Object.keys(validationErrors).length > 0) {
-      setFieldErrors(validationErrors);
-      return;
-    }
-    try {
-      await updateCurrentUser(data).unwrap();
-      setEditing(false);
-      setEditData({});
-      setFieldErrors({});
-    } catch (error) {
-      // The frontend validation catches invalid fields before the request is
-      // sent; a rejection here is unexpected and the backend message is shown.
-      setProfileError(getApiErrorMessage(error) || t('account.saveFailed'));
-    }
-  };
 
   const handleConnect = async (providerId: string) => {
     setLinkError(null);
@@ -247,95 +181,11 @@ function AccountPage() {
         </Alert>
       )}
 
+      <Title order={2} mb="lg">
+        {t('account.title')}
+      </Title>
+
       <Paper shadow="sm" p="lg">
-        <Group justify="space-between" mb="md">
-          <Title order={3}>{t('account.title')}</Title>
-          {!editing ? (
-            <Button variant="filled" onClick={startEditing}>
-              {t('common.edit')}
-            </Button>
-          ) : (
-            <Group>
-              <Button variant="default" onClick={handleCancel}>
-                {t('common.cancel')}
-              </Button>
-              <Button variant="filled" onClick={handleSave} disabled={saving}>
-                {t('common.save')}
-              </Button>
-            </Group>
-          )}
-        </Group>
-
-        {profileError && (
-          <Alert color="red" variant="light" mb="md">
-            {profileError}
-          </Alert>
-        )}
-
-        <Title order={5} mb="md">
-          {t('account.personalInfo')}
-        </Title>
-        {currentUser && (
-          <Box mb="md">
-            <Text size="sm" fw={500} c="dimmed" mb={4}>
-              {t('attachments.profilePicture')}
-            </Text>
-            <ProfilePicture userId={currentUser.id} name={currentUser.name} canEdit />
-          </Box>
-        )}
-        <Stack gap="md">
-          <Box>
-            <Text size="sm" fw={500} c={fieldErrors.name ? 'red' : 'dimmed'} mb={4}>
-              {t('common.name')}
-            </Text>
-            <EditField
-              value={editData.name ?? currentUser.name}
-              editing={editing}
-              label={t('common.name')}
-              error={fieldErrors.name}
-              onChange={value => updateField('name', value)}
-            />
-          </Box>
-          <Box>
-            <Text size="sm" fw={500} c={fieldErrors.email ? 'red' : 'dimmed'} mb={4}>
-              {t('common.email')}
-            </Text>
-            <EditField
-              value={editData.email ?? currentUser.email}
-              editing={editing}
-              label={t('common.email')}
-              error={fieldErrors.email}
-              onChange={value => updateField('email', value)}
-            />
-          </Box>
-          <Box>
-            <Text size="sm" fw={500} c={fieldErrors.phoneNumber ? 'red' : 'dimmed'} mb={4}>
-              {t('common.phoneNumber')}
-            </Text>
-            <EditField
-              value={editData.phoneNumber ?? currentUser.phoneNumber ?? ''}
-              editing={editing}
-              label={t('common.phoneNumber')}
-              error={fieldErrors.phoneNumber}
-              onChange={value => updateField('phoneNumber', value)}
-            />
-          </Box>
-          <Box>
-            <Text size="sm" fw={500} c={fieldErrors.description ? 'red' : 'dimmed'} mb={4}>
-              {t('common.description')}
-            </Text>
-            <EditField
-              value={editData.description ?? currentUser.description}
-              editing={editing}
-              label={t('common.description')}
-              error={fieldErrors.description}
-              onChange={value => updateField('description', value)}
-            />
-          </Box>
-        </Stack>
-      </Paper>
-
-      <Paper shadow="sm" p="lg" mt="lg">
         <Title order={5} mb="md">
           {t('account.preferences')}
         </Title>

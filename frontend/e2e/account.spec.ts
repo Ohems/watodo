@@ -49,22 +49,6 @@ async function stubPushApis(page: Page, options: { existingEndpoint?: string } =
 
 test.describe('Account page', () => {
   test.describe('data display', () => {
-    test('shows personal information', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-      await gotoApp(page, '/account');
-
-      await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Personal information' })).toBeVisible();
-      // The NavBar also shows the user name, so use nth(1) to get the one in the page content
-      await expect(page.getByText('Test User').nth(1)).toBeVisible();
-      await expect(page.getByText('test@example.com')).toBeVisible();
-      await expect(page.getByText('+358401234567')).toBeVisible();
-      await expect(page.getByText('A test user description')).toBeVisible();
-    });
-
     test('shows login methods with connected providers', async ({ page }) => {
       await mockCommonApis(page, testUser);
       await mockAuthAccounts(page, [
@@ -474,101 +458,6 @@ test.describe('Account page', () => {
     });
   });
 
-  test.describe('editing personal info', () => {
-    test('edit and save calls PATCH /users/@me with correct data', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-
-      // Set up a route that fulfills PATCH but returns the user for GET
-      await page.route('**/api/v1/users/@me', route => {
-        if (route.request().method() === 'PATCH') {
-          return route.fulfill({ json: { ...testUser, name: 'Updated Name' } });
-        }
-        return route.fulfill({ json: testUser });
-      });
-
-      await gotoApp(page, '/account');
-
-      // Click Edit
-      await page.getByRole('button', { name: 'Edit' }).click();
-
-      // Change name
-      const nameInput = page.getByRole('textbox', { name: 'Name' });
-      await nameInput.fill('Updated Name');
-
-      // Change phone number
-      const phoneInput = page.getByRole('textbox', { name: 'Phone number' });
-      await phoneInput.fill('+358409876543');
-
-      // Set up the request listener before clicking Save
-      const patchRequest = page.waitForRequest(
-        req => req.url().includes('/api/v1/users/@me') && req.method() === 'PATCH',
-      );
-
-      // Save
-      await page.getByRole('button', { name: 'Save' }).click();
-
-      const request = await patchRequest;
-      const body = request.postDataJSON();
-      expect(body).toMatchObject({
-        name: 'Updated Name',
-        phoneNumber: '+358409876543',
-      });
-    });
-
-    test('shows validation error for invalid email', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-      await gotoApp(page, '/account');
-
-      await page.getByRole('button', { name: 'Edit' }).click();
-
-      const emailInput = page.getByRole('textbox', { name: 'Email' });
-      await emailInput.fill('not-an-email');
-
-      await page.getByRole('button', { name: 'Save' }).click();
-
-      await expect(page.getByText('Enter a valid email address')).toBeVisible();
-    });
-
-    test('shows validation error for invalid phone number', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-      await gotoApp(page, '/account');
-
-      await page.getByRole('button', { name: 'Edit' }).click();
-
-      const phoneInput = page.getByRole('textbox', { name: 'Phone number' });
-      await phoneInput.fill('1234567');
-
-      await page.getByRole('button', { name: 'Save' }).click();
-
-      await expect(page.getByText('Phone number must include the country code')).toBeVisible();
-    });
-
-    test('cancel discards changes', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-      await gotoApp(page, '/account');
-
-      await page.getByRole('button', { name: 'Edit' }).click();
-      const nameInput = page.getByRole('textbox', { name: 'Name' });
-      await nameInput.fill('Changed');
-      await page.getByRole('button', { name: 'Cancel' }).click();
-
-      // Original name shown again (nth(1) skips the NavBar copy)
-      await expect(page.getByText('Test User').nth(1)).toBeVisible();
-    });
-  });
-
   test.describe('login methods', () => {
     test('disconnecting a login method calls DELETE endpoint', async ({ page }) => {
       await mockCommonApis(page, testUser);
@@ -711,7 +600,7 @@ test.describe('Account page', () => {
   });
 
   test.describe('permission levels', () => {
-    test('regular user can access account page and edit own info', async ({ page }) => {
+    test('regular user can access the account page', async ({ page }) => {
       const regular = regularUser({ name: 'Regular User', email: 'regular@example.com' });
       await mockCommonApis(page, regular);
       await mockAuthAccounts(page, [
@@ -720,8 +609,8 @@ test.describe('Account page', () => {
       await gotoApp(page, '/account');
 
       await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
-      await expect(page.getByText('Regular User').nth(1)).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
+      // The NavBar shows the user name; the page itself no longer lists personal information.
+      await expect(page.getByText('Regular User').first()).toBeVisible();
       // The language preference is self-service: no permission required.
       await expect(page.getByRole('combobox', { name: 'Language' })).toHaveValue('English (UK)');
     });

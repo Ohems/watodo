@@ -215,9 +215,7 @@
     "addCertificationButton": "Lisää sertifikaatti",
     "saveDates": "Tallenna päivämäärät",
     "personalInfo": "Henkilötiedot",
-    "name": "Nimi",
-    "email": "Sähköposti",
-    "description": "Kuvaus"
+    "saveFailed": "Muutosten tallennus epäonnistui"
   },
   "absences": {
     "title": "Poissaolot",
@@ -486,7 +484,6 @@
   },
   "account": {
     "title": "Tili",
-    "personalInfo": "Henkilötiedot",
     "preferences": "Asetukset",
     "language": "Kieli",
     "languageUpdateFailed": "Kielen vaihtaminen epäonnistui",
@@ -530,7 +527,6 @@
     "deleteAccountTitle": "Poistetaanko tili?",
     "deleteAccountConfirm": "Tämä poistaa tilisi pysyvästi, mukaan lukien kirjautumistavat ja istunnot. Toimintoa ei voi peruuttaa.",
     "confirmDelete": "Poista tilini",
-    "saveFailed": "Muutosten tallennus epäonnistui",
     "connectFailed": "Kirjautumistavan yhdistäminen epäonnistui",
     "disconnectFailed": "Kirjautumistavan yhteyden katkaiseminen epäonnistui",
     "deleteFailed": "Tilin poistaminen epäonnistui",

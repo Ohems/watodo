@@ -215,9 +215,7 @@
     "addCertificationButton": "Add certification",
     "saveDates": "Save dates",
     "personalInfo": "Personal information",
-    "name": "Name",
-    "email": "Email",
-    "description": "Description"
+    "saveFailed": "Failed to save changes"
   },
   "absences": {
     "title": "Absences",
@@ -486,7 +484,6 @@
   },
   "account": {
     "title": "Account",
-    "personalInfo": "Personal information",
     "loginMethods": "Login methods",
     "noProviders": "No login methods are configured on this server.",
     "connect": "Connect {{provider}}",
@@ -499,7 +496,6 @@
     "deleteAccountTitle": "Delete account?",
     "deleteAccountConfirm": "This permanently deletes your account, including your login methods and sessions. This action cannot be undone.",
     "confirmDelete": "Delete my account",
-    "saveFailed": "Failed to save changes",
     "connectFailed": "Failed to connect the login method",
     "disconnectFailed": "Failed to disconnect the login method",
     "deleteFailed": "Failed to delete the account",
