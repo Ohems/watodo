@@ -60,7 +60,9 @@ Container-specific variables:
 ## Run with docker compose
 
 This template has everything the app needs to run:
-the app itself, PostgreSQL and Redis.
+the app itself, PostgreSQL and Redis. An optional Garage service (S3-compatible
+object storage for attachments and profile pictures) is included below but
+commented out.
 
 ```yaml
 services:
@@ -89,11 +91,21 @@ services:
       # https://ohems.github.io/watodo/self-hosting/configuration
       # DISCORD_CLIENT_ID: <numeric application id>
       # DISCORD_CLIENT_SECRET: <client secret>
+      # Optional: point the app at the Garage service below to enable
+      # attachments and profile pictures (uncomment together with that service):
+      # S3_ENDPOINT: http://garage:3900
+      # S3_REGION: garage  # must match s3_region in garage.toml
+      # S3_BUCKET: ${S3_BUCKET:-watodo}
+      # S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}  # "GK" + 32 hex chars
+      # S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      # S3_FORCE_PATH_STYLE: "true"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_started
+      # garage:
+      #   condition: service_started
 
   postgres:
     image: postgres:17
@@ -116,9 +128,32 @@ services:
     volumes:
       - redis_data:/data
 
+  # Optional: Garage, an S3-compatible object storage server for attachments
+  # and profile pictures. The attachment features stay hidden in the UI until
+  # the S3_* variables above are set. To enable, uncomment this service, the
+  # S3_* environment variables and depends_on entry above, and the volumes
+  # below, and create a garage.toml next to this compose file (see the example
+  # in "Enabling attachments with Garage" further down this page).
+  # The GARAGE_DEFAULT_* values are passed through from the same S3_*
+  # variables, so the app and Garage always agree on the access key and bucket.
+  # garage:
+  #   image: dxflrs/garage:v2.6.0
+  #   restart: unless-stopped
+  #   volumes:
+  #     - ./garage.toml:/etc/garage.toml:ro
+  #     - garage_meta:/var/lib/garage/meta
+  #     - garage_data:/var/lib/garage/data
+  #   environment:
+  #     GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY_ID:-}
+  #     GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  #     GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-watodo}
+  #   command: /garage server --single-node --default-bucket
+
 volumes:
   postgres_data:
   redis_data:
+  # garage_meta:
+  # garage_data:
 ```
 
 Start everything:
@@ -129,6 +164,41 @@ docker compose logs -f watodo
 ```
 
 The app is now at http://localhost:8080.
+
+### Enabling attachments with Garage (optional)
+
+To enable attachments and profile pictures, uncomment the Garage service, the
+`S3_*` variables, the `depends_on` entry and the volumes as described in the
+comments in the template above, create a `garage.toml` next to the compose
+file with the content below, set `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`
+(in the compose file or in the shell environment), and run
+`docker compose up -d` again. Garage creates the matching access key and bucket
+on first start from the `GARAGE_DEFAULT_*` variables.
+
+```toml
+# Minimal single-node Garage configuration for the compose template above.
+# Generate the rpc_secret with: openssl rand -hex 32
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "replace-with-the-generated-secret"
+
+[s3_api]
+s3_region = "garage"  # must match S3_REGION in the compose file
+api_bind_addr = "[::]:3900"
+```
+
+Only the S3 API is configured here, which is all the app needs (it uses
+path-style addressing, so no `root_domain` or `public_endpoint` is required).
+The `[s3_web]` and `[admin]` sections, virtual-hosted-style access and
+clustering are optional; see the
+[Garage configuration reference](https://garagehq.deuxfleurs.fr/documentation/reference-manual/configuration/)
+for all available options.
 
 ## Upgrading
 

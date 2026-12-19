@@ -18,6 +18,7 @@ does not duplicate those setup steps.
 | Frontend SPA | React 19 + Vite 7, prebuilt in the image | Served on `WEB_PORT` (default 8080) with `/api` and `/docs` proxied to the API |
 | PostgreSQL 17 | in the compose template, or any managed Postgres | Stores all application data |
 | Redis 7 | in the compose template, or any managed Redis | Caches access tokens |
+| Object storage (optional) | [Garage](https://garagehq.deuxfleurs.fr), or any S3-compatible service (AWS S3, RustFS, MinIO, ...) | Stores attachments and profile pictures. When unset, the attachment features are hidden from the UI. See [Configuration](/self-hosting/configuration#object-storage-optional) |
 
 Other facts useful when hosting:
 
