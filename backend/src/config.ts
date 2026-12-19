@@ -40,8 +40,17 @@ export const config = {
   // MAIL_FROM is the sender address and must be verified at the provider.
   mailProvider: process.env.MAIL_PROVIDER ?? '',
   mailFrom: process.env.MAIL_FROM ?? '',
-  // Public URL of the web app, used for links inside notification emails.
+  // Public URL of the web app, used for links inside notification emails and
+  // as the default allowed CORS origin.
   appUrl: process.env.APP_URL ?? 'http://localhost:5173',
+  // Allowed CORS origins (comma-separated). Defaults to APP_URL: the API and
+  // the SPA are usually served from the same origin (the Docker image serves
+  // both on one port). Credentials are sent with CORS requests, so a wildcard
+  // must never be configured here.
+  corsOrigin: (process.env.CORS_ORIGIN ?? process.env.APP_URL ?? 'http://localhost:5173')
+    .split(',')
+    .map(origin => origin.trim().replace(/\/+$/, ''))
+    .filter(origin => origin !== ''),
   // Per-provider credentials; only the selected provider's are needed.
   resendApiKey: process.env.RESEND_API_KEY ?? '',
   mailgunApiKey: process.env.MAILGUN_API_KEY ?? '',

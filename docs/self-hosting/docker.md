@@ -82,6 +82,8 @@ services:
       REDIS_URL: redis://redis:6379
       BASE_URL: ${BASE_URL:-http://localhost:8080}
       APP_URL: ${APP_URL:-http://localhost:8080}
+      # Security contact for /.well-known/security.txt (change this):
+      SECURITY_CONTACT: ${SECURITY_CONTACT:-mailto:security@example.com}
       # Add any other variables from the configuration reference here as needed,
       # e.g. an OAuth login provider:
       # https://ohems.github.io/watodo/self-hosting/configuration

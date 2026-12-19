@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
   adminUser,
+  defaultSessions,
   gotoApp,
   interceptMutation,
   mockAuthAccounts,
@@ -8,6 +9,7 @@ import {
   mockMailStatus,
   mockNotificationPreferences,
   mockPushApis,
+  mockSessions,
   regularUser,
 } from './helpers.js';
 
@@ -49,22 +51,6 @@ async function stubPushApis(page: Page, options: { existingEndpoint?: string } =
 
 test.describe('Account page', () => {
   test.describe('data display', () => {
-    test('shows personal information', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-      await gotoApp(page, '/account');
-
-      await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Personal information' })).toBeVisible();
-      // The NavBar also shows the user name, so use nth(1) to get the one in the page content
-      await expect(page.getByText('Test User').nth(1)).toBeVisible();
-      await expect(page.getByText('test@example.com')).toBeVisible();
-      await expect(page.getByText('+358401234567')).toBeVisible();
-      await expect(page.getByText('A test user description')).toBeVisible();
-    });
-
     test('shows login methods with connected providers', async ({ page }) => {
       await mockCommonApis(page, testUser);
       await mockAuthAccounts(page, [
@@ -474,101 +460,6 @@ test.describe('Account page', () => {
     });
   });
 
-  test.describe('editing personal info', () => {
-    test('edit and save calls PATCH /users/@me with correct data', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-
-      // Set up a route that fulfills PATCH but returns the user for GET
-      await page.route('**/api/v1/users/@me', route => {
-        if (route.request().method() === 'PATCH') {
-          return route.fulfill({ json: { ...testUser, name: 'Updated Name' } });
-        }
-        return route.fulfill({ json: testUser });
-      });
-
-      await gotoApp(page, '/account');
-
-      // Click Edit
-      await page.getByRole('button', { name: 'Edit' }).click();
-
-      // Change name
-      const nameInput = page.getByRole('textbox', { name: 'Name' });
-      await nameInput.fill('Updated Name');
-
-      // Change phone number
-      const phoneInput = page.getByRole('textbox', { name: 'Phone number' });
-      await phoneInput.fill('+358409876543');
-
-      // Set up the request listener before clicking Save
-      const patchRequest = page.waitForRequest(
-        req => req.url().includes('/api/v1/users/@me') && req.method() === 'PATCH',
-      );
-
-      // Save
-      await page.getByRole('button', { name: 'Save' }).click();
-
-      const request = await patchRequest;
-      const body = request.postDataJSON();
-      expect(body).toMatchObject({
-        name: 'Updated Name',
-        phoneNumber: '+358409876543',
-      });
-    });
-
-    test('shows validation error for invalid email', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-      await gotoApp(page, '/account');
-
-      await page.getByRole('button', { name: 'Edit' }).click();
-
-      const emailInput = page.getByRole('textbox', { name: 'Email' });
-      await emailInput.fill('not-an-email');
-
-      await page.getByRole('button', { name: 'Save' }).click();
-
-      await expect(page.getByText('Enter a valid email address')).toBeVisible();
-    });
-
-    test('shows validation error for invalid phone number', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-      await gotoApp(page, '/account');
-
-      await page.getByRole('button', { name: 'Edit' }).click();
-
-      const phoneInput = page.getByRole('textbox', { name: 'Phone number' });
-      await phoneInput.fill('1234567');
-
-      await page.getByRole('button', { name: 'Save' }).click();
-
-      await expect(page.getByText('Phone number must include the country code')).toBeVisible();
-    });
-
-    test('cancel discards changes', async ({ page }) => {
-      await mockCommonApis(page, testUser);
-      await mockAuthAccounts(page, [
-        { provider: 'discord', providerAccountId: '123', createdAt: '2025-01-01T00:00:00.000Z' },
-      ]);
-      await gotoApp(page, '/account');
-
-      await page.getByRole('button', { name: 'Edit' }).click();
-      const nameInput = page.getByRole('textbox', { name: 'Name' });
-      await nameInput.fill('Changed');
-      await page.getByRole('button', { name: 'Cancel' }).click();
-
-      // Original name shown again (nth(1) skips the NavBar copy)
-      await expect(page.getByText('Test User').nth(1)).toBeVisible();
-    });
-  });
-
   test.describe('login methods', () => {
     test('disconnecting a login method calls DELETE endpoint', async ({ page }) => {
       await mockCommonApis(page, testUser);
@@ -594,6 +485,98 @@ test.describe('Account page', () => {
       await expect
         .poll(() => captured.length, { message: 'DELETE auth-accounts/google was called' })
         .toBe(1);
+    });
+  });
+
+  test.describe('devices', () => {
+    test('shows the sessions with the current device badged', async ({ page }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+      await expect(card.getByText('Safari on iOS')).toBeVisible();
+      await expect(card.getByText('This device')).toBeVisible();
+      await expect(card.getByText(/Last active/)).toHaveCount(2);
+      // Only the other device can be logged out individually; the current one
+      // is badged instead. exact: true, because "Log out" is a substring of
+      // "Log out all other devices".
+      await expect(card.getByRole('button', { name: 'Log out', exact: true })).toHaveCount(1);
+      await expect(card.getByRole('button', { name: 'Log out all other devices' })).toBeVisible();
+    });
+
+    test('regular users see and can use the devices card (self-service)', async ({ page }) => {
+      await mockCommonApis(page, regularUser());
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Log out all other devices' })).toBeVisible();
+    });
+
+    test('hides the revoke buttons when this device is the only session', async ({ page }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      // Registered after mockCommonApis, so this route wins.
+      await mockSessions(page, [defaultSessions()[0]]);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+      await expect(card.getByText('This device')).toBeVisible();
+      await expect(
+        card.getByRole('button', { name: 'Log out all other devices' }),
+      ).not.toBeVisible();
+      await expect(card.getByRole('button', { name: 'Log out', exact: true })).not.toBeVisible();
+    });
+
+    test('revoking a device calls the DELETE endpoint and removes it from the list', async ({
+      page,
+    }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      await expect(card.getByText('Safari on iOS')).toBeVisible();
+
+      const deleteRequest = page.waitForRequest(
+        req => req.url().includes('/api/v1/users/@me/sessions/2') && req.method() === 'DELETE',
+      );
+      await card.getByRole('button', { name: 'Log out', exact: true }).click();
+
+      const request = await deleteRequest;
+      expect(request.url()).toContain('/api/v1/users/@me/sessions/2');
+      await expect(card.getByText('Safari on iOS')).not.toBeVisible();
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+    });
+
+    test('logging out all other devices calls the revoke-all endpoint and keeps this device', async ({
+      page,
+    }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      const revokeAllRequest = page.waitForRequest(
+        req =>
+          req.url().includes('/api/v1/users/@me/sessions/revoke-all') && req.method() === 'POST',
+      );
+      await card.getByRole('button', { name: 'Log out all other devices' }).click();
+
+      const request = await revokeAllRequest;
+      expect(request.method()).toBe('POST');
+      await expect(card.getByText('Safari on iOS')).not.toBeVisible();
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+      await expect(card.getByText('This device')).toBeVisible();
+      // No other devices left: the button disappears.
+      await expect(
+        card.getByRole('button', { name: 'Log out all other devices' }),
+      ).not.toBeVisible();
     });
   });
 
@@ -711,7 +694,7 @@ test.describe('Account page', () => {
   });
 
   test.describe('permission levels', () => {
-    test('regular user can access account page and edit own info', async ({ page }) => {
+    test('regular user can access the account page', async ({ page }) => {
       const regular = regularUser({ name: 'Regular User', email: 'regular@example.com' });
       await mockCommonApis(page, regular);
       await mockAuthAccounts(page, [
@@ -720,8 +703,8 @@ test.describe('Account page', () => {
       await gotoApp(page, '/account');
 
       await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
-      await expect(page.getByText('Regular User').nth(1)).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
+      // The NavBar shows the user name; the page itself no longer lists personal information.
+      await expect(page.getByText('Regular User').first()).toBeVisible();
       // The language preference is self-service: no permission required.
       await expect(page.getByRole('combobox', { name: 'Language' })).toHaveValue('English (UK)');
     });

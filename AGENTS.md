@@ -42,7 +42,7 @@ table is seeded before each test file runs.
 ```
 
 The backend runs on port 3000, the frontend on port 5173 (with API proxy to :3000).
-API docs (Swagger) are available at `http://localhost:3000/docs`.
+API docs (Swagger) are available at `http://localhost:3000/docs` (admin permission required).
 
 ## Commands
 
@@ -223,15 +223,18 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 - `GET /api/v1/auth/:provider/login` - Start OAuth flow (discord, google, microsoft)
 - `GET /api/v1/auth/:provider/callback` - OAuth callback
 - `POST /api/v1/auth/:provider/link` - Start an OAuth flow that connects another login method to the current account (auth required)
-- `GET /api/v1/auth/logout` - Logout
+- `POST /api/v1/auth/logout` - Logout (POST only, so it cannot be triggered by a cross-site navigation)
 - `GET /api/v1/users` - List users with permissions (paginated, `user-management:read`)
-- `GET /api/v1/users/list` - Simple user list (id + name, no auth). With `start`/`end` ISO-datetime query params, each item also has `hasAbsence` (an absence overlaps that range), used to mark unavailable users in the assignment dropdown, and `assignmentCount` (work role assignments overlapping that range, used by the staffing view)
+- `GET /api/v1/users/list` - Simple user list (id + name, auth required). With `start`/`end` ISO-datetime query params, each item also has `hasAbsence` (an absence overlaps that range), used to mark unavailable users in the assignment dropdown, and `assignmentCount` (work role assignments overlapping that range, used by the staffing view)
 - `GET /api/v1/organizations/:organizationId/staffing/workload` - Per-user staffing workload of an organization over `start`/`end` (optional `siteId`/`roomId`/`teamId` filters; `events:read`): each member has `assignmentCount`, `hours` (sum of effective occurrence durations), `criticalAssignmentCount`, `hasAbsence` and weekly `weeks` buckets for the workload matrix on the staffing page
 - `GET /api/v1/users/@me` - Current user with permissions (auth required)
 - `PATCH /api/v1/users/@me` - Update own personal information (auth required)
 - `DELETE /api/v1/users/@me` - Delete own account (auth required)
 - `GET /api/v1/users/@me/auth-accounts` - List connected login methods (auth required)
 - `DELETE /api/v1/users/@me/auth-accounts/:provider` - Disconnect a login method (auth required)
+- `GET /api/v1/users/@me/sessions` - List the current user's login sessions (devices): `id`, `userAgent`, `createdAt`, `lastUsedAt` (updated throttled on each authenticated request) and `isCurrent`; raw tokens are never exposed (auth required)
+- `DELETE /api/v1/users/@me/sessions/:sessionId` - Revoke one of the current user's sessions, e.g. a lost device (auth required)
+- `POST /api/v1/users/@me/sessions/revoke-all` - Revoke all of the current user's sessions except the current one, returning `{ success, revoked }` (auth required)
 - `GET /api/v1/users/@me/notification-preferences` - List the current user's notification preferences: every configurable catalog message key (all except `welcome`) crossed with every channel (`in_app`/`email`/`push`), stored rows or channel defaults, each entry carrying its settings `category` (`general` = sent to everyone, `management` = sent only to event/team managers; see `notificationMessageKeyCategories` in `src/i18n/messages.ts`) (auth required)
 - `PATCH /api/v1/users/@me/notification-preferences/:messageKey/:channel` - Set one preference, body `{ enabled }` (auth required)
 - `GET /api/v1/notifications/mail-status` - Whether email delivery is configured server-side (`{ configured, provider }`); the Account notification settings show a note when it is not (auth required)
@@ -393,12 +396,14 @@ frontend/src/
     │                     # rows, unfilled slots, workload matrix, available volunteers)
     ├── UserList/         # User list (Contacts)
     ├── UserProfile/      # User profile detail
-    ├── Account/          # Account page: personal info, login methods, account deletion
-    ├── Profile/          # Personal profile: manage work roles and certifications
+    ├── Account/          # Account page: preferences, notification settings, calendar feed,
+    │                     # login methods, devices (sessions), account deletion
+    ├── Profile/          # Personal profile: personal information, work roles, certifications
     ├── Teams/            # Team list + team management
     ├── Organization/     # Org general, sites/rooms, work roles, users
     ├── ErrorPage/        # Error page (uses useRouteError)
     ├── Login/            # Login screen (shown when unauthenticated)
+    ├── Privacy/          # Public privacy notice at /privacy (reachable without auth)
     └── NoOrganizationPage/ # Shown when user has no organization
 ```
 
@@ -418,10 +423,11 @@ frontend/src/
   (`useGetCurrentUserQuery`, `useUpdateTeamMutation`, ...); RTK Query deduplicates
   concurrent requests for the same cache key and caches results, so `React.StrictMode`
   double effects do not cause duplicate requests. Queries declare `providesTags`
-  and mutations `invalidatesTags` for automatic refetching. The base query reads
-  the auth token from localStorage and sends it as the `x-token` header. Use
-  `skipToken` as the hook argument to skip a query conditionally, and
-  `getApiErrorMessage(error)` to display a mutation/query error.
+  and mutations `invalidatesTags` for automatic refetching. Auth is cookie-only:
+  the backend sets an httpOnly `token` cookie on login (and clears it on logout),
+  and same-origin requests send it automatically, so the token is never stored in
+  localStorage. Use `skipToken` as the hook argument to skip a query conditionally,
+  and `getApiErrorMessage(error)` to display a mutation/query error.
 - **Loading and error states**: Every page or component that displays data fetched from the
   backend must render all three query states explicitly instead of showing empty data. While a
   request is still pending (`isLoading` with no data yet) show a loading indicator (e.g. a
@@ -691,7 +697,8 @@ Key ones:
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` - Google OAuth credentials
 - `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` - Microsoft OAuth credentials
 - `BASE_URL` - Public URL of the backend (used for OAuth redirect)
-- `APP_URL` - Public URL of the web app (used for links inside notification emails)
+- `APP_URL` - Public URL of the web app (used for links inside notification emails; also the default CORS origin)
+- `SECURITY_CONTACT` - Security contact published in `/.well-known/security.txt` (generated at container start in the Docker image)
 - `MULTI_ORG` - Set to `true` to enable multi-organization mode (default: single-org mode, which hides the organization selector and organization name badges in the UI)
 - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` - Web push (VAPID) keys, generate once with `npx web-push generate-vapid-keys`; empty keys disable push delivery. Production must be served over HTTPS, and iOS requires the installed PWA (iOS 16.4+)
 - `MAIL_PROVIDER` / `MAIL_FROM` - Email delivery backend (`resend` | `mailgun` | `usesend` | `smtp`) and sender address; unset `MAIL_PROVIDER` disables email delivery. Per-provider credentials: `RESEND_API_KEY`; `MAILGUN_API_KEY` / `MAILGUN_DOMAIN` / `MAILGUN_REGION`; `USESEND_API_KEY` / `USESEND_BASE_URL` (self-hosted useSend); `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` (needs the optional `nodemailer` dependency)
@@ -699,6 +706,20 @@ Key ones:
 - `NODE_ENV` - Environment (development / production / test)
 - `LOG_ENABLED` - Set to `false` to disable all logging (default: `true`)
 - `LOG_LEVEL` - Pino log level (default: `info`)
+
+## Commit Messages
+
+- Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) from the
+  first release onwards: `type(scope): subject`.
+- The subject is imperative, lowercase, without a trailing period, e.g.
+  `feat(backend): add occurrence rescheduling`.
+- Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+  `ci`, `chore`, `revert`. The scope is optional and free-form (`backend`, `frontend`,
+  `docs`, ...).
+- Mark breaking changes with `!` after the type/scope (e.g. `feat!:`) or a
+  `BREAKING CHANGE:` footer.
+- No enforcement tooling (commitlint, hooks) yet; the convention is followed by habit.
+  Commit messages feed the release notes, see [RELEASE.md](RELEASE.md).
 
 ## Rules and Constraints
 

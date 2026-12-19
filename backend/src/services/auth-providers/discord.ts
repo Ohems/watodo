@@ -14,7 +14,7 @@ export const discordProvider: AuthProviderDefinition = {
   getAuthorizationUrl(state: string): string {
     const params = new URLSearchParams({
       client_id: config.discordClientId,
-      scope: 'identify',
+      scope: 'identify email',
       response_type: 'code',
       redirect_uri: redirectUri('discord'),
       state,
@@ -58,14 +58,20 @@ export const discordProvider: AuthProviderDefinition = {
       'https://discord.com/api/v10/users/@me',
       accessToken,
       'Discord user request failed',
-    )) as { id: string; username: string; discriminator: string; bot?: boolean };
+    )) as {
+      id: string;
+      username: string;
+      global_name: string | null;
+      email: string | null;
+      bot?: boolean;
+    };
     if (user.bot) {
       throw new Error('The Discord user has been marked as a bot!');
     }
     return {
       id: user.id,
-      email: null,
-      name: `${user.username}#${user.discriminator}`,
+      email: user.email,
+      name: user.global_name ?? user.username,
     };
   },
 

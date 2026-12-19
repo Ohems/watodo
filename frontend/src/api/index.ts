@@ -7,14 +7,7 @@
 
 export * from './attachments.js';
 export * from './auth.js';
-export {
-  api,
-  clearToken,
-  getApiErrorMessage,
-  getLoginUrl,
-  getToken,
-  setToken,
-} from './base.js';
+export { api, getApiErrorMessage, getLoginUrl } from './base.js';
 export * from './certifications.js';
 export * from './demo.js';
 export * from './events.js';

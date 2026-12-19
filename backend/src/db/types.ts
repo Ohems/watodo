@@ -54,6 +54,7 @@ export interface AccessTokens {
   token: string;
   user_agent: Generated<string>;
   created_at: Generated<Date>;
+  last_used_at: Generated<Date>;
 }
 
 export interface Records {

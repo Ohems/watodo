@@ -2,8 +2,8 @@ import { Box, Loader, MantineProvider } from '@mantine/core';
 
 import { useEffect } from 'react';
 import { Provider } from 'react-redux';
-import { Route, Routes } from 'react-router-dom';
-import { clearToken, useGetCurrentUserQuery } from './api/index.js';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { useGetCurrentUserQuery } from './api/index.js';
 import NavBar from './components/NavBar/NavBar.js';
 import i18n from './i18n/index.js';
 import AbsencesPage from './pages/Absences/AbsencesPage.js';
@@ -26,6 +26,7 @@ import OrgWorkRolesPage from './pages/Organization/OrgWorkRolesPage.js';
 import RoomConfigPage from './pages/Organization/RoomConfigPage.js';
 import SiteConfigPage from './pages/Organization/SiteConfigPage.js';
 import WorkRoleConfigPage from './pages/Organization/WorkRoleConfigPage.js';
+import PrivacyPage from './pages/Privacy/PrivacyPage.js';
 import ProfilePage from './pages/Profile/ProfilePage.js';
 import TeamManagementPage from './pages/Teams/TeamManagementPage.js';
 import TeamsPage from './pages/Teams/TeamsPage.js';
@@ -35,6 +36,9 @@ import { store } from './store/index.js';
 
 function AppContent() {
   const { data: currentUser, isLoading, isError } = useGetCurrentUserQuery();
+  const location = useLocation();
+  // The privacy notice is public: it must render even without a session.
+  const isPrivacyPage = location.pathname === '/privacy';
 
   // Apply the language saved on the user's account once it is loaded. The
   // initial language comes from localStorage (see i18n/index.ts).
@@ -45,11 +49,10 @@ function AppContent() {
   }, [currentUser]);
 
   if (isError) {
-    // Drop a stale token from localStorage (e.g. left over from a previous
-    // session) so the next request falls back to the httpOnly cookie set by
-    // the OAuth callback instead of keep sending the invalid header.
-    clearToken();
-    return <LoginPage />;
+    // No valid session (the httpOnly auth cookie is missing or was rejected):
+    // show the login page. A fresh OAuth login sets a new cookie. The privacy
+    // notice stays reachable without a session.
+    return isPrivacyPage ? <PrivacyPage /> : <LoginPage />;
   }
 
   if (isLoading || !currentUser) {
@@ -94,6 +97,7 @@ function AppContent() {
         <Route path="/users" element={<UserList />} />
         <Route path="/users/:userId" element={<UserProfile />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/organization" element={<OrgGeneralPage />} />
         <Route path="*" element={<ErrorPage />} />
       </Routes>

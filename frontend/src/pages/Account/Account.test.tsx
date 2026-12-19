@@ -1,6 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getToken, setToken } from '../../api/index.js';
 import i18n from '../../i18n/index.js';
 import { type MockApi, mockApi } from '../../test/api-mock.js';
 import { renderWithProviders } from '../../test/test-utils.js';
@@ -11,6 +10,7 @@ import type {
   PushSubscription,
   User,
   UserSelfUpdate,
+  UserSession,
 } from '../../types/index.js';
 import AccountPage from './Account.js';
 
@@ -47,9 +47,27 @@ const mockAuthAccounts: AuthAccount[] = [
   { provider: 'discord', providerAccountId: 'discord-1', createdAt: '2026-01-01T00:00:00.000Z' },
 ];
 
+const mockSessions: UserSession[] = [
+  {
+    id: 1,
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+    createdAt: '2026-01-01T10:00:00.000Z',
+    lastUsedAt: '2026-01-02T10:00:00.000Z',
+    isCurrent: true,
+  },
+  {
+    id: 2,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1',
+    createdAt: '2025-12-30T09:00:00.000Z',
+    lastUsedAt: '2025-12-31T09:00:00.000Z',
+    isCurrent: false,
+  },
+];
+
 interface AccountRoutes {
   currentUser: User;
   authAccounts: AuthAccount[];
+  sessions: UserSession[];
   accountDeleted: boolean;
   preferences: NotificationPreferencesResponse;
   vapidPublicKey: string;
@@ -89,6 +107,18 @@ function mockAccountRoutes(mock: MockApi, state: AccountRoutes) {
   );
   mock.on('GET', '/api/v1/auth/providers', { providers: mockProviders });
   mock.on('GET', '/api/v1/users/@me/auth-accounts', () => state.authAccounts);
+  mock.on('GET', '/api/v1/users/@me/sessions', () => state.sessions);
+  mock.on('DELETE', /\/api\/v1\/users\/@me\/sessions\/\d+$/, () => {
+    const last = mock.calls[mock.calls.length - 1];
+    const id = Number(last.url.split('/sessions/')[1]);
+    state.sessions = state.sessions.filter(s => s.id !== id);
+    return { success: true };
+  });
+  mock.on('POST', '/api/v1/users/@me/sessions/revoke-all', () => {
+    const revoked = state.sessions.filter(s => !s.isCurrent).length;
+    state.sessions = state.sessions.filter(s => s.isCurrent);
+    return { success: true, revoked };
+  });
   mock.on('GET', '/api/v1/users/@me/notification-preferences', () => state.preferences);
   mock.on('PATCH', /\/api\/v1\/users\/@me\/notification-preferences\//, () => {
     const last = mock.calls[mock.calls.length - 1];
@@ -176,6 +206,7 @@ describe('AccountPage', () => {
     state = {
       currentUser: mockUser,
       authAccounts: [...mockAuthAccounts],
+      sessions: mockSessions.map(s => ({ ...s })),
       accountDeleted: false,
       preferences: {
         channels: [...mockPreferences.channels],
@@ -226,16 +257,6 @@ describe('AccountPage', () => {
     return { pushManager, subscription };
   }
 
-  it('shows the personal information of the current user', async () => {
-    renderPage();
-
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeInTheDocument();
-    expect(screen.getByText('Alice')).toBeInTheDocument();
-    expect(screen.getByText('alice@example.com')).toBeInTheDocument();
-    expect(screen.getByText('+358401234567')).toBeInTheDocument();
-    expect(screen.getByText('About Alice')).toBeInTheDocument();
-  });
-
   it('shows the calendar feed URL with the feed token and a Google Calendar link', async () => {
     renderPage();
 
@@ -279,118 +300,6 @@ describe('AccountPage', () => {
         `${window.location.origin}/api/v1/calendar-feed.ics?token=rotated-feed-token-123&scope=involved`,
       );
     });
-  });
-
-  it('saves edited personal information', async () => {
-    renderPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Alice Cooper' } });
-    fireEvent.change(screen.getByLabelText('Phone number'), {
-      target: { value: '+35845123456' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => {
-      expect(mock.lastBody('PATCH', '/api/v1/users/@me')).toEqual({
-        name: 'Alice Cooper',
-        email: 'alice@example.com',
-        description: 'About Alice',
-        phoneNumber: '+35845123456',
-      });
-    });
-    expect(await screen.findByText('Alice Cooper')).toBeInTheDocument();
-  });
-
-  it('clears the phone number when the field is emptied', async () => {
-    renderPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => {
-      expect(mock.lastBody('PATCH', '/api/v1/users/@me')).toEqual({
-        name: 'Alice',
-        email: 'alice@example.com',
-        description: 'About Alice',
-        phoneNumber: null,
-      });
-    });
-  });
-
-  it('shows an error when saving fails', async () => {
-    mock.on(
-      'PATCH',
-      '/api/v1/users/@me',
-      { error: 'A user with this email address already exists!' },
-      400,
-    );
-    renderPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await screen.findByText('A user with this email address already exists!'),
-    ).toBeInTheDocument();
-  });
-
-  it('shows a translatable field error and does not save when validation fails', async () => {
-    renderPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '0401234567' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await screen.findByText('Phone number must include the country code (e.g. +358401234567)'),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText('Phone number')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(mock.callCount('PATCH', '/api/v1/users/@me')).toBe(0);
-    // The form stays in editing mode so the field can be corrected.
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
-  });
-
-  it('shows field errors for an empty name and an invalid email', async () => {
-    renderPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '   ' } });
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'not-an-email' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(await screen.findByText('Name is required')).toBeInTheDocument();
-    expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument();
-    expect(mock.callCount('PATCH', '/api/v1/users/@me')).toBe(0);
-  });
-
-  it('clears the field error when the field is corrected', async () => {
-    renderPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '0401234567' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await screen.findByText('Phone number must include the country code (e.g. +358401234567)'),
-    ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '+35845123456' } });
-    expect(
-      screen.queryByText('Phone number must include the country code (e.g. +358401234567)'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('shows the backend error message when a failure slips past the frontend validation', async () => {
-    mock.on('PATCH', '/api/v1/users/@me', { error: 'Validation error' }, 400);
-    renderPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Validation error');
-    expect(screen.queryByText('Name is required')).not.toBeInTheDocument();
   });
 
   it('shows the language preference with the current language', async () => {
@@ -580,6 +489,76 @@ describe('AccountPage', () => {
     expect(await screen.findByText('Already connected to a different user')).toBeInTheDocument();
   });
 
+  it('lists the devices with the current one badged and only other devices revocable', async () => {
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument();
+    // The user agent strings are parsed into readable labels.
+    expect(await screen.findByText('Chrome on Linux')).toBeInTheDocument();
+    expect(screen.getByText('Safari on iOS')).toBeInTheDocument();
+    expect(screen.getByText('This device')).toBeInTheDocument();
+    expect(screen.getAllByText(/Last active/).length).toBeGreaterThan(0);
+    // Only the other device has a revoke button; the current one does not.
+    expect(screen.getAllByRole('button', { name: 'Log out' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Log out all other devices' })).toBeInTheDocument();
+  });
+
+  it('revokes a single device', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+
+    await waitFor(() => {
+      expect(mock.callCount('DELETE', '/api/v1/users/@me/sessions/2')).toBe(1);
+    });
+    // The revoked device disappears; the current one remains.
+    await waitFor(() => {
+      expect(screen.queryByText('Safari on iOS')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Chrome on Linux')).toBeInTheDocument();
+    // No other devices left: the revoke-all button disappears too.
+    expect(
+      screen.queryByRole('button', { name: 'Log out all other devices' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('logs out all other devices, keeping the current one', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out all other devices' }));
+
+    await waitFor(() => {
+      expect(mock.callCount('POST', '/api/v1/users/@me/sessions/revoke-all')).toBe(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Safari on iOS')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Chrome on Linux')).toBeInTheDocument();
+    expect(screen.getByText('This device')).toBeInTheDocument();
+  });
+
+  it('hides the revoke-all button when the current device is the only session', async () => {
+    state.sessions = state.sessions.filter(s => s.isCurrent);
+    renderPage();
+
+    expect(await screen.findByText('Chrome on Linux')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Log out all other devices' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
+  });
+
+  it('shows an error when revoking a device fails', async () => {
+    mock.on('DELETE', /\/api\/v1\/users\/@me\/sessions\/\d+$/, { error: 'Server error' }, 500);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error');
+    // The device is still listed.
+    expect(screen.getByText('Safari on iOS')).toBeInTheDocument();
+  });
+
   it('shows the notification settings card grouped into categories, without a welcome toggle', async () => {
     renderPage();
 
@@ -752,7 +731,6 @@ describe('AccountPage', () => {
   });
 
   it('deletes the account after confirmation', async () => {
-    setToken('test-token');
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
@@ -763,19 +741,14 @@ describe('AccountPage', () => {
     await waitFor(() => {
       expect(mock.callCount('DELETE', '/api/v1/users/@me')).toBe(1);
     });
-    await waitFor(() => {
-      expect(getToken()).toBeNull();
-    });
   });
 
   it('keeps the account when the deletion is cancelled', async () => {
-    setToken('test-token');
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
 
     expect(mock.callCount('DELETE', '/api/v1/users/@me')).toBe(0);
-    expect(getToken()).toBe('test-token');
   });
 });

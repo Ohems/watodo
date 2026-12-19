@@ -112,10 +112,11 @@ export const ORG_ID = 'org-1';
 // API mocking helpers
 // ---------------------------------------------------------------------------
 
-/** Sets the auth token in localStorage before any page script runs. */
+/** Sets the auth cookie before any page script runs (the app uses cookie-only auth). */
 export async function setAuthToken(page: Page, token = 'e2e-test-token'): Promise<void> {
   await page.addInitScript(t => {
-    localStorage.setItem('watodo_token', t);
+    // biome-ignore lint/suspicious/noDocumentCookie: test setup sets the auth cookie directly
+    document.cookie = `token=${t}; path=/`;
   }, token);
 }
 
@@ -464,6 +465,74 @@ export async function mockCalendarFeedToken(
   );
 }
 
+/** A login session (device) as returned by the sessions endpoint. */
+export interface MockSession {
+  id: number;
+  userAgent: string;
+  createdAt: string;
+  lastUsedAt: string;
+  isCurrent: boolean;
+}
+
+/** The default sessions shown on the Account page: this device plus one other. */
+export function defaultSessions(): MockSession[] {
+  return [
+    {
+      id: 1,
+      userAgent:
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      createdAt: '2026-01-01T10:00:00.000Z',
+      lastUsedAt: '2026-01-02T10:00:00.000Z',
+      isCurrent: true,
+    },
+    {
+      id: 2,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1',
+      createdAt: '2025-12-30T09:00:00.000Z',
+      lastUsedAt: '2025-12-31T09:00:00.000Z',
+      isCurrent: false,
+    },
+  ];
+}
+
+/**
+ * Mocks the login sessions endpoints (used by the Account page). The list is
+ * stateful: revoking a session or all other sessions updates the served list,
+ * so tests can assert the UI refreshes.
+ */
+export async function mockSessions(
+  page: Page,
+  sessions: MockSession[] = defaultSessions(),
+): Promise<void> {
+  const state = { sessions: sessions.map(s => ({ ...s })) };
+  await page.route(
+    url => url.pathname === '/api/v1/users/@me/sessions',
+    route => route.fulfill({ json: state.sessions }),
+  );
+  await page.route(
+    url => /^\/api\/v1\/users\/@me\/sessions\/\d+$/.test(url.pathname),
+    route => {
+      if (route.request().method() !== 'DELETE') {
+        return route.fulfill({ status: 405, json: { error: 'Method Not Allowed' } });
+      }
+      const id = Number(route.request().url().split('/sessions/')[1]);
+      state.sessions = state.sessions.filter(s => s.id !== id);
+      return route.fulfill({ json: { success: true } });
+    },
+  );
+  await page.route(
+    url => url.pathname === '/api/v1/users/@me/sessions/revoke-all',
+    route => {
+      if (route.request().method() !== 'POST') {
+        return route.fulfill({ status: 405, json: { error: 'Method Not Allowed' } });
+      }
+      const revoked = state.sessions.filter(s => !s.isCurrent).length;
+      state.sessions = state.sessions.filter(s => s.isCurrent);
+      return route.fulfill({ json: { success: true, revoked } });
+    },
+  );
+}
+
 /**
  * Mocks all APIs commonly needed across pages: current user, organizations,
  * auth providers, notifications, and occurrences.
@@ -485,6 +554,7 @@ export async function mockCommonApis(
   await mockPushApis(page);
   await mockOccurrences(page);
   await mockCalendarFeedToken(page);
+  await mockSessions(page);
 }
 
 /**

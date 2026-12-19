@@ -58,6 +58,14 @@ async function mockRolesApis(page: import('@playwright/test').Page) {
   });
   await page.route(`**/api/v1/organizations/${ORG_ID}/roles/*/assignments`, route => {
     if (route.request().method() === 'GET') {
+      return route.fulfill({ json: [] });
+    }
+    return route.fulfill({ json: mockAssignments[0] });
+  });
+  // Role 1 (Admin) has one assignment; every other role has none, so the
+  // assigned user stays available in the assignment dropdown of other roles.
+  await page.route(`**/api/v1/organizations/${ORG_ID}/roles/1/assignments`, route => {
+    if (route.request().method() === 'GET') {
       return route.fulfill({ json: mockAssignments });
     }
     return route.fulfill({ json: mockAssignments[0] });
@@ -82,7 +90,9 @@ test.describe('Roles page', () => {
       await gotoApp(page, '/organization/roles');
 
       await expect(page.getByRole('heading', { name: 'Roles' })).toBeVisible();
-      await expect(page.getByText('Admin')).toBeVisible();
+      // Exact match: "Admin" is also a substring of the permission badge
+      // "admin (full access)" and the description "Full administrative access".
+      await expect(page.getByText('Admin', { exact: true })).toBeVisible();
       await expect(page.getByText('Event Manager')).toBeVisible();
       await expect(page.getByText('admin (full access)')).toBeVisible();
       await expect(page.getByText('events:read')).toBeVisible();
@@ -104,11 +114,17 @@ test.describe('Roles page', () => {
       await mockRolesApis(page);
       await gotoApp(page, '/organization/roles');
 
-      // Click on the Admin role to expand it
-      await page.getByText('Admin').first().click();
-      await expect(page.getByText('Assigned users')).toBeVisible();
-      await expect(page.getByText('Test User')).toBeVisible();
-      await expect(page.getByText('test@example.com')).toBeVisible();
+      // Expand the Admin role via its name button and scope the assertions to
+      // its card: collapsed cards keep their content mounted (display: none),
+      // and the NavBar also shows the current user's name.
+      const adminCard = page
+        .getByRole('button', { name: 'Admin', exact: true })
+        .locator('..')
+        .locator('..');
+      await page.getByRole('button', { name: 'Admin', exact: true }).click();
+      await expect(adminCard.getByText('Assigned users')).toBeVisible();
+      await expect(adminCard.getByText('Test User')).toBeVisible();
+      await expect(adminCard.getByText('test@example.com')).toBeVisible();
     });
   });
 
@@ -121,12 +137,27 @@ test.describe('Roles page', () => {
       await expect(page.getByRole('button', { name: 'Add role' })).toBeVisible();
     });
 
-    test('user with role-management:write sees the Add role button', async ({ page }) => {
-      await mockCommonApis(page, userWithPermissions(['role-management:write']), [testOrg]);
+    test('user with role-management read and write sees the Add role button', async ({ page }) => {
+      await mockCommonApis(
+        page,
+        userWithPermissions(['role-management:read', 'role-management:write']),
+        [testOrg],
+      );
       await mockRolesApis(page);
       await gotoApp(page, '/organization/roles');
 
       await expect(page.getByRole('button', { name: 'Add role' })).toBeVisible();
+    });
+
+    test('user with only role-management:write cannot view the page', async ({ page }) => {
+      await mockCommonApis(page, userWithPermissions(['role-management:write']), [testOrg]);
+      await mockRolesApis(page);
+      await gotoApp(page, '/organization/roles');
+
+      // Write does not imply read: viewing roles requires role-management:read
+      // (the backend rejects the roles list for this user as well).
+      await expect(page.getByText('You do not have permission to view roles.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Add role' })).toHaveCount(0);
     });
 
     test('user with role-management:read sees roles but no Add button', async ({ page }) => {
@@ -134,7 +165,7 @@ test.describe('Roles page', () => {
       await mockRolesApis(page);
       await gotoApp(page, '/organization/roles');
 
-      await expect(page.getByText('Admin')).toBeVisible();
+      await expect(page.getByText('Admin', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Add role' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
     });
@@ -151,13 +182,15 @@ test.describe('Roles page', () => {
   test.describe('editing', () => {
     test('admin can create a role and the POST endpoint is called', async ({ page }) => {
       await mockCommonApis(page, adminUser(), [testOrg]);
+      await mockRolesApis(page);
+      // Registered after mockRolesApis so this handler sees the POST first;
+      // an earlier registration would be shadowed by the catch-all mock.
       const captured = await interceptMutation(
         page,
         `**/api/v1/organizations/${ORG_ID}/roles`,
         'POST',
         { ...mockRoles[0], id: 3, name: 'New Role' },
       );
-      await mockRolesApis(page);
       await gotoApp(page, '/organization/roles');
 
       await page.getByRole('button', { name: 'Add role' }).click();
@@ -206,14 +239,20 @@ test.describe('Roles page', () => {
       );
       await gotoApp(page, '/organization/roles');
 
-      // Expand Event Manager role
-      await page.getByText('Event Manager').click();
-      await expect(page.getByText('Assigned users')).toBeVisible();
+      // Expand the Event Manager role (role 2, which has no assignments yet)
+      // and scope to its card: collapsed cards keep their content mounted.
+      const managerCard = page
+        .getByRole('button', { name: 'Event Manager', exact: true })
+        .locator('..')
+        .locator('..');
+      await page.getByRole('button', { name: 'Event Manager', exact: true }).click();
+      await expect(managerCard.getByText('Assigned users')).toBeVisible();
 
-      // Select a user and assign
-      await page.getByRole('combobox', { name: '' }).click();
+      // Select a user and assign. The NavBar organisation selector is also a
+      // combobox, so target the assignment select by its placeholder.
+      await managerCard.getByPlaceholder('Select a user...').click();
       await page.getByRole('option', { name: 'Test User' }).click();
-      await page.getByRole('button', { name: 'Assign' }).click();
+      await managerCard.getByRole('button', { name: 'Assign', exact: true }).click();
 
       await expect.poll(() => captured.length).toBe(1);
       expect(captured[0].method).toBe('POST');
@@ -228,7 +267,8 @@ test.describe('Roles page', () => {
       await gotoApp(page, '/');
 
       await page.getByRole('button', { name: 'Organisation' }).hover();
-      await expect(page.getByRole('menuitem', { name: 'Roles' })).toBeVisible();
+      // Exact match: the menu also contains a "Work Roles" item.
+      await expect(page.getByRole('menuitem', { name: 'Roles', exact: true })).toBeVisible();
     });
   });
 });

@@ -266,7 +266,8 @@ test.describe('Permission matrix', () => {
       await gotoApp(page, '/account');
 
       await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
+      // The preferences are self-service: no permission required.
+      await expect(page.getByRole('combobox', { name: 'Language' })).toBeVisible();
     });
   });
 

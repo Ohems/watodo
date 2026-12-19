@@ -20,8 +20,10 @@ export async function demoStatusHandler(
 }
 
 /**
- * Issues a demo session token for the anchor user. Only registered when
+ * Issues a demo session for the anchor user. Only registered when
  * DEMO_MODE=true (see routes/index.ts), so it returns 404 in normal mode.
+ * The session token is set as an httpOnly cookie (never returned in the
+ * response body, so it cannot leak into XSS-readable storage or logs).
  */
 export async function demoEnterHandler(
   request: FastifyRequest,
@@ -30,5 +32,11 @@ export async function demoEnterHandler(
   logger.trace('demoController.enter');
   const userAgent = request.headers['user-agent'] ?? '';
   const result = await enterDemo(userAgent);
-  return reply.status(200).send(result);
+  reply.setCookie('token', result.token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+  });
+  return reply.status(200).send({ userId: result.userId, userName: result.userName });
 }

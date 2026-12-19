@@ -88,10 +88,9 @@ describe('api', () => {
     expect(await screen.findByText('Renamed User')).toBeInTheDocument();
   });
 
-  it('builds login urls with an optional state and return url', () => {
+  it('builds login urls with an optional return url (no client-supplied state)', () => {
     expect(getLoginUrl('discord')).toBe('/api/v1/auth/discord/login?');
-    expect(getLoginUrl('google', 'state-1')).toBe('/api/v1/auth/google/login?state=state-1');
-    expect(getLoginUrl('microsoft', undefined, '/account')).toBe(
+    expect(getLoginUrl('microsoft', '/account')).toBe(
       `/api/v1/auth/microsoft/login?returnUrl=${encodeURIComponent('/account')}`,
     );
   });

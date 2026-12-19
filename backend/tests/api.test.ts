@@ -1,7 +1,15 @@
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { config } from '../src/config.js';
+import {
+  addUserToOrganization,
+  assignRole,
+  createOrganization,
+  createRole,
+  createUser,
+  resetDatabase,
+} from './helpers/fixtures.js';
 
 describe('Health API', () => {
   let app: FastifyInstance;
@@ -26,6 +34,42 @@ describe('Health API', () => {
       const body = response.json();
       expect(body.status).toBe('ok');
       expect(body.timestamp).toBeDefined();
+    });
+
+    it('should allow credentialed CORS only from the configured origin', async () => {
+      const allowed = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: { origin: config.appUrl },
+      });
+      expect(allowed.headers['access-control-allow-origin']).toBe(config.appUrl);
+      expect(allowed.headers['access-control-allow-credentials']).toBe('true');
+
+      const foreign = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: { origin: 'https://evil.example.com' },
+      });
+      expect(foreign.headers['access-control-allow-origin']).toBeUndefined();
+    });
+
+    it('should not leak internal error details on 500 responses', async () => {
+      const testApp = await buildApp();
+      testApp.get('/api/v1/trigger-internal-error', async () => {
+        throw new Error('sensitive database detail');
+      });
+      await testApp.ready();
+
+      const response = await testApp.inject({
+        method: 'GET',
+        url: '/api/v1/trigger-internal-error',
+      });
+      expect(response.statusCode).toBe(500);
+      const body = response.json();
+      expect(body.error).toBe('Internal Server Error');
+      expect(JSON.stringify(body)).not.toContain('sensitive database detail');
+
+      await testApp.close();
     });
   });
 
@@ -65,17 +109,34 @@ describe('Auth API', () => {
   });
 
   describe('GET /api/v1/auth/:provider/login', () => {
-    it('should redirect to Discord on login (or 500 if Redis unavailable)', async () => {
+    it('should redirect to Discord on login with a server-generated state bound to a cookie (or 500 if Redis unavailable)', async () => {
       const response = await app.inject({
         method: 'GET',
-        url: '/api/v1/auth/discord/login?state=test-state&returnUrl=/home',
+        url: '/api/v1/auth/discord/login?returnUrl=/home',
       });
 
       // 302 if Redis is available, 500 if not
       expect([302, 500]).toContain(response.statusCode);
       if (response.statusCode === 302) {
-        expect(response.headers.location).toContain('discord.com/oauth2/authorize');
-        expect(response.headers.location).toContain('state=test-state');
+        const location = response.headers.location as string;
+        expect(location).toContain('discord.com/oauth2/authorize');
+        const state = new URL(location).searchParams.get('state');
+        expect(state).toBeTruthy();
+        // The state is bound to this browser via a short-lived httpOnly cookie.
+        expect(response.headers['set-cookie']).toContain(`oauth_state=${state}`);
+      }
+    });
+
+    it('should ignore a client-supplied state parameter', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/auth/discord/login?state=attacker-controlled',
+      });
+
+      expect([302, 500]).toContain(response.statusCode);
+      if (response.statusCode === 302) {
+        const location = response.headers.location as string;
+        expect(location).not.toContain('state=attacker-controlled');
       }
     });
 
@@ -86,6 +147,34 @@ describe('Auth API', () => {
       });
 
       expect(response.statusCode).toBe(400);
+    });
+
+    it('should return 400 on login with a returnUrl on a foreign origin', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/discord/login?returnUrl=${encodeURIComponent('https://evil.example.com/phish')}`,
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    it('should return 400 on login with a protocol-relative returnUrl', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/discord/login?returnUrl=${encodeURIComponent('//evil.example.com')}`,
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    it('should accept a returnUrl on the configured app origin', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/discord/login?returnUrl=${encodeURIComponent(config.appUrl)}`,
+      });
+
+      // 302 if Redis is available, 500 if not; the returnUrl itself must pass validation
+      expect([302, 500]).toContain(response.statusCode);
     });
 
     it('should redirect to the provider on login for each supported provider (or 500 if Redis unavailable)', async () => {
@@ -110,16 +199,46 @@ describe('Auth API', () => {
 
       expect(response.statusCode).toBe(400);
     });
+
+    it('should return 400 on callback without the state cookie', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/auth/discord/callback?code=abc&state=xyz',
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    it('should return 400 on callback when the state cookie does not match the state parameter', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/auth/discord/callback?code=abc&state=xyz',
+        cookies: { oauth_state: 'a-different-state' },
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+  });
+
+  describe('POST /api/v1/auth/logout', () => {
+    it('should return 401 on logout without token', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/logout',
+      });
+
+      expect(response.statusCode).toBe(401);
+    });
   });
 
   describe('GET /api/v1/auth/logout', () => {
-    it('should return 401 on logout without token', async () => {
+    it('should not be routed anymore (logout is POST-only, so it cannot be triggered by a cross-site navigation)', async () => {
       const response = await app.inject({
         method: 'GET',
         url: '/api/v1/auth/logout',
       });
 
-      expect(response.statusCode).toBe(401);
+      expect(response.statusCode).toBe(404);
     });
   });
 
@@ -483,5 +602,57 @@ describe('Calendars API', () => {
 
       expect(response.statusCode).toBe(401);
     });
+  });
+});
+
+describe('GET /docs (Swagger UI)', () => {
+  let app: FastifyInstance;
+
+  beforeAll(async () => {
+    app = await buildApp();
+    await app.ready();
+  });
+
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('should return 401 without a token', async () => {
+    const response = await app.inject({ method: 'GET', url: '/docs/' });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('should return 401 for the OpenAPI spec endpoint without a token', async () => {
+    const response = await app.inject({ method: 'GET', url: '/docs/json' });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('should return 403 for an authenticated user without the admin permission', async () => {
+    const user = await createUser('Regular User');
+    const response = await app.inject({
+      method: 'GET',
+      url: '/docs/',
+      headers: { 'x-token': user.token },
+    });
+    expect(response.statusCode).toBe(403);
+  });
+
+  it('should return 200 for an admin user', async () => {
+    const user = await createUser('Admin User');
+    const organizationId = await createOrganization('Docs Org');
+    await addUserToOrganization(user.id, organizationId);
+    const roleId = await createRole(organizationId, 'Admin', ['admin']);
+    await assignRole(user.id, roleId);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/docs/',
+      headers: { 'x-token': user.token },
+    });
+    expect(response.statusCode).toBe(200);
   });
 });

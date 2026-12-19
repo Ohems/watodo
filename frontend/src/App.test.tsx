@@ -4,7 +4,7 @@ import { StrictMode } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from './App.js';
-import { api, clearToken } from './api/index.js';
+import { api } from './api/index.js';
 import { loadBackendBundle } from './i18n/index.js';
 import { store } from './store/index.js';
 import { type MockApi, mockApi } from './test/api-mock.js';
@@ -156,7 +156,6 @@ let mock: MockApi;
 beforeEach(() => {
   mock = mockApi();
   localStorage.clear();
-  clearToken();
   store.dispatch(api.util.resetApiState());
   window.history.pushState({}, '', '/');
 });

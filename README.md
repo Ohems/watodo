@@ -3,7 +3,7 @@
 [![Sponsored](https://img.shields.io/badge/chilicorn-sponsored-brightgreen.svg?logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAAA4AAAAPCAMAAADjyg5GAAABqlBMVEUAAAAzmTM3pEn%2FSTGhVSY4ZD43STdOXk5lSGAyhz41iz8xkz2HUCWFFhTFFRUzZDvbIB00Zzoyfj9zlHY0ZzmMfY0ydT0zjj92l3qjeR3dNSkoZp4ykEAzjT8ylUBlgj0yiT0ymECkwKjWqAyjuqcghpUykD%2BUQCKoQyAHb%2BgylkAyl0EynkEzmkA0mUA3mj86oUg7oUo8n0k%2FS%2Bw%2Fo0xBnE5BpU9Br0ZKo1ZLmFZOjEhesGljuzllqW50tH14aS14qm17mX9%2Bx4GAgUCEx02JySqOvpSXvI%2BYvp2orqmpzeGrQh%2Bsr6yssa2ttK6v0bKxMBy01bm4zLu5yry7yb29x77BzMPCxsLEzMXFxsXGx8fI3PLJ08vKysrKy8rL2s3MzczOH8LR0dHW19bX19fZ2dna2trc3Nzd3d3d3t3f39%2FgtZTg4ODi4uLj4%2BPlGxLl5eXm5ubnRzPn5%2Bfo6Ojp6enqfmzq6urr6%2Bvt7e3t7u3uDwvugwbu7u7v6Obv8fDz8%2FP09PT2igP29vb4%2BPj6y376%2Bu%2F7%2Bfv9%2Ff39%2Fv3%2BkAH%2FAwf%2FtwD%2F9wCyh1KfAAAAKXRSTlMABQ4VGykqLjVCTVNgdXuHj5Kaq62vt77ExNPX2%2Bju8vX6%2Bvr7%2FP7%2B%2FiiUMfUAAADTSURBVAjXBcFRTsIwHAfgX%2FtvOyjdYDUsRkFjTIwkPvjiOTyX9%2FAIJt7BF570BopEdHOOstHS%2BX0s439RGwnfuB5gSFOZAgDqjQOBivtGkCc7j%2B2e8XNzefWSu%2BsZUD1QfoTq0y6mZsUSvIkRoGYnHu6Yc63pDCjiSNE2kYLdCUAWVmK4zsxzO%2BQQFxNs5b479NHXopkbWX9U3PAwWAVSY%2FpZf1udQ7rfUpQ1CzurDPpwo16Ff2cMWjuFHX9qCV0Y0Ok4Jvh63IABUNnktl%2B6sgP%2BARIxSrT%2FMhLlAAAAAElFTkSuQmCC)](http://spiceprogram.org/)
 [![Static Badge](https://img.shields.io/badge/any_text-AI%20assisted-orange?logo=mistralai&logoColor=%23FA520F&label=Mistral)](#ai-use)
 
-> ⚠️ This project is under development! Not currently usable in any real use case!
+> ⚠️ This project is still under development active development and testing! Not recommended for serious use cases.
 
 Community event and responsibility management tool. Primarily aimed at organizations and communities that employ a large number of volunteers and need to manage volunteer assignments and workload.
 
@@ -82,7 +82,7 @@ A prebuilt image (`ohems/watodo` on Docker Hub, published on each release) with 
 
 ## Documentation
 
-The documentation site is built with [VitePress](https://vitepress.dev) from the Markdown files in [`docs/`](docs/) and published to GitHub Pages at <https://ohems.github.io/watodo/> (deployed by `.github/workflows/deploy-docs.yml` on pushes to `master`; run it locally with `npm run docs:dev`).
+The documentation site is built with [VitePress](https://vitepress.dev) from the Markdown files in [`docs/`](docs/) and published to GitHub Pages at <https://ohems.github.io/watodo/> (deployed by `.github/workflows/deploy-docs.yml` on pushes to `main`; run it locally with `npm run docs:dev`).
 
 - [Self-hosting guide](https://ohems.github.io/watodo/self-hosting/) - install, configure and run Watodo yourself
 - [Organization admin guide](https://ohems.github.io/watodo/admin-guide/) - roles and permissions, teams, sites and rooms, work roles, events, staffing, notifications
@@ -92,6 +92,7 @@ For AI assistants, the whole documentation is also served as Markdown following 
 Repository-internal documentation:
 
 - [Events](docs/Events.md) - Recurring event series (rrule), occurrences, exceptions, work role slots, and comments
+- [Release procedures](RELEASE.md) - Checklist for cutting a new release (version bump, checks, GitHub release, Docker image)
 
 ## Project Structure
 

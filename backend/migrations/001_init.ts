@@ -74,6 +74,9 @@ export async function up(pgm: MigrationBuilder): Promise<void> {
     token: { type: 'text', notNull: true, unique: true },
     user_agent: { type: 'text', notNull: true, default: '' },
     created_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
+    // Updated (throttled) on every authenticated request; shown on the
+    // account page's device list as "last active".
+    last_used_at: { type: 'timestamptz', notNull: true, default: pgm.func('now()') },
   });
 
   // Records

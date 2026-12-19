@@ -67,3 +67,32 @@ migration files.
 In-app notifications always work if enabled by the user.
 To deliver email and push notifications, configure
 `MAIL_*` and `VAPID_*` as described in [Configuration](/self-hosting/configuration).
+
+## Legal pages (privacy notice, security.txt)
+
+The app ships a generic privacy notice at `/privacy` (linked from the login
+and account pages) and an RFC 9116 security.txt at
+`/.well-known/security.txt`.
+
+With the Docker image you do not need to rebuild anything to set your own
+security contact: the container generates `/.well-known/security.txt` at
+startup from the `SECURITY_CONTACT` environment variable (the `Expires` field
+is always one year out). With docker compose, set it in the environment of
+the `watodo` service (see the template in
+[Running with Docker](/self-hosting/docker)):
+
+```yaml
+    environment:
+      SECURITY_CONTACT: mailto:security@yourdomain.example
+```
+
+or via the env file with `docker run --env-file .env` / compose variable
+substitution (`SECURITY_CONTACT: ${SECURITY_CONTACT:-mailto:security@example.com}`).
+Verify with `curl https://your-host/.well-known/security.txt`.
+
+Before running a public instance, review the privacy notice at `/privacy`: if
+you process personal data in the EU, make sure it matches your actual data
+processing (the third-party providers you configured) and name your
+organisation as the data controller. When running from source instead of the
+image, edit `frontend/public/.well-known/security.txt` and the privacy page
+content (`frontend/src/i18n/locales/`) and rebuild.

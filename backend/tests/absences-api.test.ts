@@ -494,6 +494,11 @@ describe('Absences API', () => {
   });
 
   describe('GET /api/v1/users/list', () => {
+    it('returns 401 without a token', async () => {
+      const response = await app.inject({ method: 'GET', url: '/api/v1/users/list' });
+      expect(response.statusCode).toBe(401);
+    });
+
     it('marks users with an absence overlapping the given range', async () => {
       const seedData = await seed();
       await db
@@ -510,6 +515,7 @@ describe('Absences API', () => {
       const overlapping = await app.inject({
         method: 'GET',
         url: '/api/v1/users/list?start=2026-10-21T10:00:00.000Z&end=2026-10-21T11:00:00.000Z',
+        headers: auth(seedData.token),
       });
       expect(overlapping.statusCode).toBe(200);
       const overlappingBody = overlapping.json() as UserListItemResponse[];
@@ -522,12 +528,17 @@ describe('Absences API', () => {
       const outside = await app.inject({
         method: 'GET',
         url: '/api/v1/users/list?start=2026-11-01T10:00:00.000Z&end=2026-11-01T11:00:00.000Z',
+        headers: auth(seedData.token),
       });
       const outsideBody = outside.json() as UserListItemResponse[];
       expect(outsideBody.find(u => u.id === seedData.userId)?.hasAbsence).toBe(false);
 
       // Without a range, nobody is marked.
-      const noRange = await app.inject({ method: 'GET', url: '/api/v1/users/list' });
+      const noRange = await app.inject({
+        method: 'GET',
+        url: '/api/v1/users/list',
+        headers: auth(seedData.token),
+      });
       const noRangeBody = noRange.json() as UserListItemResponse[];
       expect(noRangeBody.every(u => u.hasAbsence === false)).toBe(true);
     });
@@ -540,6 +551,7 @@ describe('Absences API', () => {
       const inRange = await app.inject({
         method: 'GET',
         url: '/api/v1/users/list?start=2026-10-21T00:00:00.000Z&end=2026-10-22T00:00:00.000Z',
+        headers: auth(seedData.token),
       });
       expect(inRange.statusCode).toBe(200);
       const body = inRange.json() as UserListItemResponse[];
@@ -550,12 +562,17 @@ describe('Absences API', () => {
       const outRange = await app.inject({
         method: 'GET',
         url: '/api/v1/users/list?start=2026-11-01T00:00:00.000Z&end=2026-11-02T00:00:00.000Z',
+        headers: auth(seedData.token),
       });
       expect(
         (outRange.json() as UserListItemResponse[]).find(u => u.id === seedData.userId)
           ?.assignmentCount,
       ).toBe(0);
-      const noRange = await app.inject({ method: 'GET', url: '/api/v1/users/list' });
+      const noRange = await app.inject({
+        method: 'GET',
+        url: '/api/v1/users/list',
+        headers: auth(seedData.token),
+      });
       expect(
         (noRange.json() as UserListItemResponse[]).find(u => u.id === seedData.userId)
           ?.assignmentCount,

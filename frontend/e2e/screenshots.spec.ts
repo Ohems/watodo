@@ -745,7 +745,7 @@ test.describe('Promotional screenshots', () => {
     await gotoApp(page, '/account');
     await waitForAppReady(page);
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Personal information' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Preferences' })).toBeVisible();
     await screenshot(page, 'account');
   });
 

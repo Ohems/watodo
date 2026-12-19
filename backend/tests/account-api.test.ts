@@ -78,6 +78,20 @@ async function countAccessTokens(userId: string): Promise<number> {
   return Number(row.count);
 }
 
+/** Inserts an additional login session (device) for a user. */
+async function createSession(
+  userId: string,
+  userAgent: string,
+): Promise<{ id: number; token: string }> {
+  const sessionToken = randomUUID();
+  const row = await db
+    .insertInto('access_tokens')
+    .values({ user_id: userId, token: sessionToken, user_agent: userAgent })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  return { id: row.id, token: row.token };
+}
+
 async function startLinkFlow(
   app: FastifyInstance,
   token: string,
@@ -93,6 +107,8 @@ async function startLinkFlow(
   const { authorizationUrl } = response.json();
   const state = new URL(authorizationUrl).searchParams.get('state');
   if (!state) throw new Error('No state in the authorization URL');
+  // The state is also bound to the browser via a short-lived httpOnly cookie.
+  expect(response.headers['set-cookie']).toContain(`oauth_state=${state}`);
   return state;
 }
 
@@ -518,6 +534,159 @@ describe('Account API', () => {
     });
   });
 
+  describe('GET /api/v1/users/@me/sessions', () => {
+    it("lists the user's sessions with the current one marked, without exposing tokens", async () => {
+      await createSession(userId, 'Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0');
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/users/@me/sessions',
+        headers: { 'x-token': token },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const sessions = response.json();
+      expect(sessions).toHaveLength(2);
+      expect(sessions.filter((s: { isCurrent: boolean }) => s.isCurrent)).toHaveLength(1);
+      for (const session of sessions) {
+        expect(session.id).toBeTruthy();
+        expect(session.createdAt).toBeTruthy();
+        expect(session.lastUsedAt).toBeTruthy();
+        expect(session.token).toBeUndefined();
+      }
+      const other = sessions.find((s: { isCurrent: boolean }) => !s.isCurrent);
+      expect(other.userAgent).toBe('Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0');
+    });
+
+    it("does not list other users' sessions", async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/users/@me/sessions',
+        headers: { 'x-token': token },
+      });
+
+      expect(response.statusCode).toBe(200);
+      // The other user has one session of their own; the main user only sees theirs.
+      expect(response.json()).toHaveLength(1);
+    });
+
+    it('requires authentication', async () => {
+      const response = await app.inject({ method: 'GET', url: '/api/v1/users/@me/sessions' });
+      expect(response.statusCode).toBe(401);
+    });
+  });
+
+  describe('DELETE /api/v1/users/@me/sessions/:sessionId', () => {
+    it("revokes one of the user's own sessions", async () => {
+      const session = await createSession(userId, 'Mozilla/5.0 (iPhone) Safari/18.0');
+      expect(await countAccessTokens(userId)).toBe(2);
+
+      const response = await app.inject({
+        method: 'DELETE',
+        url: `/api/v1/users/@me/sessions/${session.id}`,
+        headers: { 'x-token': token },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(await countAccessTokens(userId)).toBe(1);
+    });
+
+    it("returns 404 for another user's session", async () => {
+      const other = await db
+        .selectFrom('users')
+        .select('id')
+        .where('email', '=', otherUserEmail)
+        .executeTakeFirstOrThrow();
+      const foreign = await createSession(other.id, 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0');
+
+      const response = await app.inject({
+        method: 'DELETE',
+        url: `/api/v1/users/@me/sessions/${foreign.id}`,
+        headers: { 'x-token': token },
+      });
+
+      expect(response.statusCode).toBe(404);
+      // The foreign session is untouched.
+      expect(await countAccessTokens(other.id)).toBe(2);
+    });
+
+    it('returns 404 for a session that does not exist', async () => {
+      const response = await app.inject({
+        method: 'DELETE',
+        url: '/api/v1/users/@me/sessions/999999',
+        headers: { 'x-token': token },
+      });
+
+      expect(response.statusCode).toBe(404);
+    });
+
+    it('rejects an invalid session id', async () => {
+      const response = await app.inject({
+        method: 'DELETE',
+        url: '/api/v1/users/@me/sessions/abc',
+        headers: { 'x-token': token },
+      });
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    it('requires authentication', async () => {
+      const response = await app.inject({
+        method: 'DELETE',
+        url: '/api/v1/users/@me/sessions/1',
+      });
+      expect(response.statusCode).toBe(401);
+    });
+  });
+
+  describe('POST /api/v1/users/@me/sessions/revoke-all', () => {
+    it('revokes all sessions except the current one', async () => {
+      await createSession(userId, 'Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0');
+      await createSession(userId, 'Mozilla/5.0 (iPhone) Safari/18.0');
+      expect(await countAccessTokens(userId)).toBe(3);
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/users/@me/sessions/revoke-all',
+        headers: { 'x-token': token },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().revoked).toBe(2);
+      expect(await countAccessTokens(userId)).toBe(1);
+
+      // The remaining session is the current one and still authenticates.
+      const sessions = await app.inject({
+        method: 'GET',
+        url: '/api/v1/users/@me/sessions',
+        headers: { 'x-token': token },
+      });
+      expect(sessions.statusCode).toBe(200);
+      expect(sessions.json()).toHaveLength(1);
+      expect(sessions.json()[0].isCurrent).toBe(true);
+    });
+
+    it('revokes nothing when the current session is the only one', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/users/@me/sessions/revoke-all',
+        headers: { 'x-token': token },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().revoked).toBe(0);
+      expect(await countAccessTokens(userId)).toBe(1);
+    });
+
+    it('requires authentication', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/users/@me/sessions/revoke-all',
+      });
+      expect(response.statusCode).toBe(401);
+    });
+  });
+
   describe('POST /api/v1/auth/:provider/link', () => {
     it('requires authentication', async () => {
       const response = await app.inject({
@@ -534,6 +703,16 @@ describe('Account API', () => {
         url: '/api/v1/auth/twitter/link',
         headers: { 'x-token': token },
         payload: { returnUrl: '/account' },
+      });
+      expect(response.statusCode).toBe(400);
+    });
+
+    it('rejects a returnUrl on a foreign origin', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/microsoft/link',
+        headers: { 'x-token': token },
+        payload: { returnUrl: 'https://evil.example.com/phish' },
       });
       expect(response.statusCode).toBe(400);
     });
@@ -562,12 +741,14 @@ describe('Account API', () => {
       const response = await app.inject({
         method: 'GET',
         url: `/api/v1/auth/microsoft/callback?code=login-code&state=${state}`,
+        cookies: { oauth_state: state },
       });
 
-      // No new login session is created: no cookie, no new access token.
+      // No new login session is created: no token cookie, no new access token.
       expect(response.statusCode).toBe(302);
       expect(response.headers.location).toBe('/account');
-      expect(response.headers['set-cookie']).toBeUndefined();
+      const setCookie = response.headers['set-cookie'];
+      expect(setCookie === undefined || !setCookie.includes('token=')).toBe(true);
       expect(await countAccessTokens(userId)).toBe(tokensBefore);
 
       const accounts = await listAuthAccounts(userId);
@@ -602,6 +783,7 @@ describe('Account API', () => {
       const response = await app.inject({
         method: 'GET',
         url: `/api/v1/auth/discord/callback?code=login-code&state=${state}`,
+        cookies: { oauth_state: state },
       });
 
       expect(response.statusCode).toBe(302);
@@ -609,10 +791,12 @@ describe('Account API', () => {
       expect(location.startsWith('/account?linkError=')).toBe(true);
       expect(decodeURIComponent(location)).toContain('already connected to a different user');
 
-      // Nothing was linked and no session was created.
+      // Nothing was linked and no session was created (the set-cookie header
+      // only clears the one-time oauth_state cookie, it never sets a token).
       const accounts = await listAuthAccounts(userId);
       expect(accounts.map(account => account.provider)).toEqual(['discord', 'google']);
-      expect(response.headers['set-cookie']).toBeUndefined();
+      const setCookie = response.headers['set-cookie'];
+      expect(setCookie === undefined || !setCookie.includes('token=')).toBe(true);
     });
 
     it('reports an expired linking session', async () => {
@@ -632,6 +816,7 @@ describe('Account API', () => {
       const response = await app.inject({
         method: 'GET',
         url: `/api/v1/auth/microsoft/callback?code=login-code&state=${state}`,
+        cookies: { oauth_state: state },
       });
 
       expect(response.statusCode).toBe(302);

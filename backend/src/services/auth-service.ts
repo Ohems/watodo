@@ -364,6 +364,20 @@ export async function getAuthContext(tokenString: string): Promise<AuthContext> 
     throw new Error(`User ${user.id} has been set as inactive!`);
   }
 
+  // Touch the session's last-used timestamp, throttled to at most one write
+  // per minute so high-traffic sessions do not write on every request. A
+  // failed touch must not break authentication, so errors are only logged.
+  try {
+    await db
+      .updateTable('access_tokens')
+      .set({ last_used_at: new Date() })
+      .where('token', '=', tokenString)
+      .where('last_used_at', '<', sql<Date>`now() - interval '1 minute'`)
+      .execute();
+  } catch (error) {
+    logger.warn({ error }, 'Failed to update the session last-used timestamp');
+  }
+
   await refreshExpiringProviderTokens(user.id);
 
   const permissions = await getEffectivePermissions(user.id);
@@ -386,37 +400,43 @@ export async function logout(tokenString: string): Promise<void> {
 
   await db.deleteFrom('access_tokens').where('token', '=', tokenString).execute();
 
+  await revokeProviderTokensIfNoSessionsLeft(accessToken.user_id);
+}
+
+/**
+ * Revokes the stored provider tokens when the user has no access tokens
+ * left. The account links themselves are kept so the user can log in again;
+ * only the provider tokens are dropped.
+ */
+async function revokeProviderTokensIfNoSessionsLeft(userId: string): Promise<void> {
   const remainingResult = await db
     .selectFrom('access_tokens')
     .select(({ fn }) => fn.countAll().as('count'))
-    .where('user_id', '=', accessToken.user_id)
+    .where('user_id', '=', userId)
     .executeTakeFirstOrThrow();
 
   const remainingTokens = Number(remainingResult.count);
   logger.debug(`User has ${remainingTokens} login locations left`);
 
-  if (remainingTokens === 0) {
-    const accounts = await db
-      .selectFrom('auth_accounts')
-      .selectAll()
-      .where('user_id', '=', accessToken.user_id)
-      .execute();
+  if (remainingTokens > 0) return;
 
-    for (const account of accounts) {
-      const provider = getProvider(account.provider);
-      if (account.access_token && provider.revokeToken) {
-        logger.info(`Invalidating ${account.provider} token for user ${accessToken.user_id}`);
-        await provider
-          .revokeToken(account.access_token)
-          .catch(error => logger.warn({ error }, `Failed to revoke ${account.provider} token`));
-      }
-      // Keep the account link so the user can log in again; only drop the tokens.
-      await db
-        .updateTable('auth_accounts')
-        .set({ access_token: null, refresh_token: null, expires_in: null, updated_at: new Date() })
-        .where('id', '=', account.id)
-        .execute();
+  const accounts = await db
+    .selectFrom('auth_accounts')
+    .selectAll()
+    .where('user_id', '=', userId)
+    .execute();
+
+  for (const account of accounts) {
+    if (account.access_token) {
+      logger.info(`Invalidating ${account.provider} token for user ${userId}`);
     }
+    await revokeProviderToken(account);
+    // Keep the account link so the user can log in again; only drop the tokens.
+    await db
+      .updateTable('auth_accounts')
+      .set({ access_token: null, refresh_token: null, expires_in: null, updated_at: new Date() })
+      .where('id', '=', account.id)
+      .execute();
   }
 }
 
@@ -428,6 +448,87 @@ async function revokeProviderToken(account: AuthAccount): Promise<void> {
       .revokeToken(account.access_token)
       .catch(error => logger.warn({ error }, `Failed to revoke ${account.provider} token`));
   }
+}
+
+/** A login session (device) of a user, as shown on the account page. */
+export interface UserSessionInfo {
+  id: number;
+  userAgent: string;
+  createdAt: string;
+  lastUsedAt: string;
+  /** True for the session the request was authenticated with. */
+  isCurrent: boolean;
+}
+
+/**
+ * Lists the user's login sessions (one per device/browser), newest first.
+ * The raw tokens are never exposed; `isCurrent` marks the session the
+ * request was authenticated with.
+ */
+export async function getUserSessions(
+  userId: string,
+  currentToken: string,
+): Promise<UserSessionInfo[]> {
+  logger.trace('authService.getUserSessions');
+
+  const sessions = await db
+    .selectFrom('access_tokens')
+    .select(['id', 'token', 'user_agent', 'created_at', 'last_used_at'])
+    .where('user_id', '=', userId)
+    .orderBy('created_at', 'desc')
+    .execute();
+
+  return sessions.map(session => ({
+    id: session.id,
+    userAgent: session.user_agent,
+    createdAt: session.created_at.toISOString(),
+    lastUsedAt: session.last_used_at.toISOString(),
+    isCurrent: session.token === currentToken,
+  }));
+}
+
+/**
+ * Revokes one of the user's sessions by ID (e.g. a lost device). Sessions of
+ * other users cannot be revoked: the row must belong to the given user.
+ * Provider tokens are revoked when this was the user's last session.
+ */
+export async function revokeSession(userId: string, sessionId: number): Promise<void> {
+  logger.trace('authService.revokeSession');
+
+  const session = await db
+    .selectFrom('access_tokens')
+    .select('id')
+    .where('id', '=', sessionId)
+    .where('user_id', '=', userId)
+    .executeTakeFirst();
+
+  if (!session) {
+    throw notFound('Session not found!');
+  }
+
+  await db.deleteFrom('access_tokens').where('id', '=', session.id).execute();
+
+  await revokeProviderTokensIfNoSessionsLeft(userId);
+}
+
+/**
+ * Revokes every session of the user except the current one (the token the
+ * request was authenticated with). Returns the number of revoked sessions.
+ */
+export async function revokeOtherSessions(userId: string, currentToken: string): Promise<number> {
+  logger.trace('authService.revokeOtherSessions');
+
+  const result = await db
+    .deleteFrom('access_tokens')
+    .where('user_id', '=', userId)
+    .where('token', '!=', currentToken)
+    .executeTakeFirst();
+
+  // Normally the current session always remains; this only matters if it was
+  // deleted concurrently, in which case no sessions are left.
+  await revokeProviderTokensIfNoSessionsLeft(userId);
+
+  return Number(result.numDeletedRows);
 }
 
 export interface AuthAccountInfo {

@@ -132,14 +132,18 @@ test.describe('NavBar', () => {
 
     test('clicking Logout clears the session and shows the login screen', async ({ page }) => {
       await mockCommonApis(page, adminUser(), [testOrg]);
-      await page.route('**/api/v1/auth/logout', route => route.fulfill({ status: 204 }));
-
-      // After logout, intercept the current-user refetch and return 401.
-      // The logout thunk clears the token then resets API state, which triggers
-      // a refetch of useGetCurrentUserQuery without the x-token header.
-      await page.route('**/api/v1/users/@me', async route => {
-        const token = await route.request().headerValue('x-token');
-        if (!token) {
+      // Simulate the server session with a flag instead of inspecting request
+      // headers: browsers attach the auth cookie below the route interception
+      // layer, so the cookie header is not reliably visible in every engine.
+      // Before logout the current-user endpoint answers; afterwards it rejects
+      // like the real backend does once the auth cookie is gone.
+      let loggedOut = false;
+      await page.route('**/api/v1/auth/logout', route => {
+        loggedOut = true;
+        return route.fulfill({ status: 204 });
+      });
+      await page.route('**/api/v1/users/@me', route => {
+        if (loggedOut) {
           return route.fulfill({ status: 401, json: { error: 'Unauthorized' } });
         }
         return route.fulfill({ json: adminUser() });

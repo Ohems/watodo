@@ -152,10 +152,27 @@ async function setupProfilePage(
   );
 }
 
+/**
+ * The header group of the personal information card, which holds the
+ * Edit/Save/Cancel buttons. Scoped because certification rows also have
+ * Edit buttons.
+ */
+function personalInfoHeader(page: import('@playwright/test').Page) {
+  return page.getByRole('heading', { name: 'Personal information' }).locator('..');
+}
+
 test.describe('Profile page', () => {
   test.describe('data display', () => {
     test('shows personal information', async ({ page }) => {
-      await setupProfilePage(page, adminUser({ name: 'John Doe', email: 'john@example.com' }));
+      await setupProfilePage(
+        page,
+        adminUser({
+          name: 'John Doe',
+          email: 'john@example.com',
+          phoneNumber: '+358401234567',
+          description: 'A test user description',
+        }),
+      );
       await gotoApp(page, '/profile');
 
       await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
@@ -163,6 +180,8 @@ test.describe('Profile page', () => {
       // "John Doe" appears in both the NavBar and the page content
       await expect(page.getByText('John Doe').first()).toBeVisible();
       await expect(page.getByText('john@example.com')).toBeVisible();
+      await expect(page.getByText('+358401234567')).toBeVisible();
+      await expect(page.getByText('A test user description')).toBeVisible();
     });
 
     test('shows assigned work roles with qualified badge', async ({ page }) => {
@@ -198,6 +217,80 @@ test.describe('Profile page', () => {
       await gotoApp(page, '/profile');
 
       await expect(page.getByText('You have not added any certifications yet')).toBeVisible();
+    });
+  });
+
+  test.describe('personal information editing', () => {
+    test('edit and save calls PATCH /users/@me with correct data', async ({ page }) => {
+      const user = adminUser();
+      await setupProfilePage(page, user);
+
+      // One route handling both GET and PATCH on the same URL.
+      await page.route('**/api/v1/users/@me', route => {
+        if (route.request().method() === 'PATCH') {
+          return route.fulfill({ json: { ...user, name: 'Updated Name' } });
+        }
+        return route.fulfill({ json: user });
+      });
+
+      await gotoApp(page, '/profile');
+
+      const header = personalInfoHeader(page);
+      await header.getByRole('button', { name: 'Edit' }).click();
+
+      await page.getByRole('textbox', { name: 'Name' }).fill('Updated Name');
+      await page.getByRole('textbox', { name: 'Phone number' }).fill('+358409876543');
+
+      const patchRequest = page.waitForRequest(
+        req => req.url().includes('/api/v1/users/@me') && req.method() === 'PATCH',
+      );
+      await header.getByRole('button', { name: 'Save' }).click();
+
+      const request = await patchRequest;
+      expect(request.postDataJSON()).toMatchObject({
+        name: 'Updated Name',
+        phoneNumber: '+358409876543',
+      });
+    });
+
+    test('shows validation error for invalid email', async ({ page }) => {
+      await setupProfilePage(page);
+      await gotoApp(page, '/profile');
+
+      const header = personalInfoHeader(page);
+      await header.getByRole('button', { name: 'Edit' }).click();
+
+      await page.getByRole('textbox', { name: 'Email' }).fill('not-an-email');
+      await header.getByRole('button', { name: 'Save' }).click();
+
+      await expect(page.getByText('Enter a valid email address')).toBeVisible();
+    });
+
+    test('shows validation error for invalid phone number', async ({ page }) => {
+      await setupProfilePage(page);
+      await gotoApp(page, '/profile');
+
+      const header = personalInfoHeader(page);
+      await header.getByRole('button', { name: 'Edit' }).click();
+
+      await page.getByRole('textbox', { name: 'Phone number' }).fill('1234567');
+      await header.getByRole('button', { name: 'Save' }).click();
+
+      await expect(page.getByText('Phone number must include the country code')).toBeVisible();
+    });
+
+    test('cancel discards changes', async ({ page }) => {
+      await setupProfilePage(page);
+      await gotoApp(page, '/profile');
+
+      const header = personalInfoHeader(page);
+      await header.getByRole('button', { name: 'Edit' }).click();
+      await page.getByRole('textbox', { name: 'Name' }).fill('Changed');
+      await header.getByRole('button', { name: 'Cancel' }).click();
+
+      // The original name is shown again in the card (the NavBar also shows it).
+      const card = header.locator('..');
+      await expect(card.getByText('Test User')).toBeVisible();
     });
   });
 
