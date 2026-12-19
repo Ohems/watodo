@@ -105,7 +105,7 @@ test.describe('Home page', () => {
       await mockOccurrences(page, occurrences);
       await gotoApp(page, '/');
 
-      await expect(page.getByText('Upcoming events')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Upcoming events' })).toBeVisible();
 
       // Both events should be visible
       const soonerEvent = page.getByText('Sooner Event');
@@ -213,7 +213,7 @@ test.describe('Home page', () => {
       });
       await gotoApp(page, '/');
 
-      await expect(page.getByText('Upcoming events')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Upcoming events' })).toBeVisible();
       await expect
         .poll(() => captured.length, { message: 'occurrences endpoint was called' })
         .toBeGreaterThan(0);
