@@ -490,6 +490,17 @@
     "connectedAt": "Connected {{date}}",
     "disconnect": "Disconnect",
     "cannotDisconnectLast": "You cannot disconnect your last login method.",
+    "sessions": {
+      "title": "Devices",
+      "description": "Devices that are currently logged in to your account. Log out any device you do not recognize.",
+      "thisDevice": "This device",
+      "lastActive": "Last active {{date}}",
+      "unknownDevice": "Unknown device",
+      "revoke": "Log out",
+      "revokeAll": "Log out all other devices",
+      "revokeFailed": "Failed to log out the device",
+      "revokeAllFailed": "Failed to log out the other devices"
+    },
     "dangerZone": "Danger zone",
     "deleteAccount": "Delete account",
     "deleteAccountDescription": "Permanently delete your account and all associated data.",

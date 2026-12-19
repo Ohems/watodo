@@ -80,6 +80,7 @@ export const api = createApi({
     'UserList',
     'AuthAccounts',
     'AuthProviders',
+    'Sessions',
     'Organization',
     'Calendar',
     'EventSeries',

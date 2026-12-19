@@ -53,3 +53,40 @@ export function formatDateTime(
 ): string {
   return format(value, `${DATE_FORMAT_PATTERNS[dateFormat]} ${TIME_FORMAT_PATTERNS[timeFormat]}`);
 }
+
+/**
+ * Browser detection rules for describeUserAgent, most specific first: Edge,
+ * Opera and Chrome user agents also contain the Chrome and Safari tokens.
+ */
+const USER_AGENT_BROWSERS: [RegExp, string][] = [
+  [/Edg\//, 'Edge'],
+  [/OPR\//, 'Opera'],
+  [/Firefox\//, 'Firefox'],
+  [/Chrome\//, 'Chrome'],
+  [/Safari\//, 'Safari'],
+];
+
+/**
+ * Operating system detection rules for describeUserAgent. Mobile systems
+ * come first: an iPhone user agent also contains "like Mac OS X".
+ */
+const USER_AGENT_SYSTEMS: [RegExp, string][] = [
+  [/Windows NT/, 'Windows'],
+  [/Android/, 'Android'],
+  [/iPhone|iPad/, 'iOS'],
+  [/Mac OS X/, 'macOS'],
+  [/Linux/, 'Linux'],
+];
+
+/**
+ * Describes a browser user agent as a short "Browser on OS" label for the
+ * device list on the account page. Returns null when the string is empty or
+ * nothing recognizable is found, so the caller can show a fallback label.
+ */
+export function describeUserAgent(userAgent: string): string | null {
+  if (!userAgent) return null;
+  const browser = USER_AGENT_BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1];
+  const system = USER_AGENT_SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1];
+  if (browser && system) return `${browser} on ${system}`;
+  return browser ?? system ?? null;
+}

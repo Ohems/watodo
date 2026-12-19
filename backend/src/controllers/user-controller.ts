@@ -2,12 +2,20 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { getAuth } from '../middleware/auth.js';
 import {
   providerSchema,
+  sessionParamsSchema,
   userListQuerySchema,
   userPushSchema,
   userQuerySchema,
   userSelfUpdateSchema,
 } from '../schemas/index.js';
-import { deleteAccount, getAuthAccounts, unlinkAuthAccount } from '../services/auth-service.js';
+import {
+  deleteAccount,
+  getAuthAccounts,
+  getUserSessions,
+  revokeOtherSessions,
+  revokeSession,
+  unlinkAuthAccount,
+} from '../services/auth-service.js';
 import {
   getOrCreateCalendarFeedToken,
   rotateCalendarFeedToken,
@@ -163,4 +171,47 @@ export async function unlinkAuthAccountHandler(
   const provider = providerSchema.parse(request.params.provider);
   await unlinkAuthAccount(auth.user.id, provider);
   return reply.status(200).send({ success: true });
+}
+
+/** Lists the authenticated user's login sessions (devices). */
+export async function getSessionsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const auth = getAuth(request);
+  if (!auth) {
+    return reply.status(401).send({ error: 'Not authenticated!' });
+  }
+  const sessions = await getUserSessions(auth.user.id, auth.token);
+  return reply.status(200).send(sessions);
+}
+
+/** Revokes one of the authenticated user's sessions (e.g. a lost device). */
+export async function revokeSessionHandler(
+  request: FastifyRequest<{ Params: { sessionId: string } }>,
+  reply: FastifyReply,
+): Promise<void> {
+  const auth = getAuth(request);
+  if (!auth) {
+    return reply.status(401).send({ error: 'Not authenticated!' });
+  }
+  const { sessionId } = sessionParamsSchema.parse(request.params);
+  await revokeSession(auth.user.id, sessionId);
+  return reply.status(200).send({ success: true });
+}
+
+/**
+ * Revokes all of the authenticated user's sessions except the current one,
+ * so the user stays logged in on this device.
+ */
+export async function revokeOtherSessionsHandler(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  const auth = getAuth(request);
+  if (!auth) {
+    return reply.status(401).send({ error: 'Not authenticated!' });
+  }
+  const revoked = await revokeOtherSessions(auth.user.id, auth.token);
+  return reply.status(200).send({ success: true, revoked });
 }

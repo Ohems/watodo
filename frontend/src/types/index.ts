@@ -103,6 +103,16 @@ export interface AuthAccount {
   createdAt: string;
 }
 
+/** A login session (device) of the current user, as listed on the account page. */
+export interface UserSession {
+  id: number;
+  userAgent: string;
+  createdAt: string;
+  lastUsedAt: string;
+  /** True for the session this request was authenticated with. */
+  isCurrent: boolean;
+}
+
 export interface UserListItem {
   id: string;
   name: string;

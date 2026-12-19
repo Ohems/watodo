@@ -232,6 +232,9 @@ run via `npm run seed:permissions`, and `seed-data.ts`, run via `npm run seed:da
 - `DELETE /api/v1/users/@me` - Delete own account (auth required)
 - `GET /api/v1/users/@me/auth-accounts` - List connected login methods (auth required)
 - `DELETE /api/v1/users/@me/auth-accounts/:provider` - Disconnect a login method (auth required)
+- `GET /api/v1/users/@me/sessions` - List the current user's login sessions (devices): `id`, `userAgent`, `createdAt`, `lastUsedAt` (updated throttled on each authenticated request) and `isCurrent`; raw tokens are never exposed (auth required)
+- `DELETE /api/v1/users/@me/sessions/:sessionId` - Revoke one of the current user's sessions, e.g. a lost device (auth required)
+- `POST /api/v1/users/@me/sessions/revoke-all` - Revoke all of the current user's sessions except the current one, returning `{ success, revoked }` (auth required)
 - `GET /api/v1/users/@me/notification-preferences` - List the current user's notification preferences: every configurable catalog message key (all except `welcome`) crossed with every channel (`in_app`/`email`/`push`), stored rows or channel defaults, each entry carrying its settings `category` (`general` = sent to everyone, `management` = sent only to event/team managers; see `notificationMessageKeyCategories` in `src/i18n/messages.ts`) (auth required)
 - `PATCH /api/v1/users/@me/notification-preferences/:messageKey/:channel` - Set one preference, body `{ enabled }` (auth required)
 - `GET /api/v1/notifications/mail-status` - Whether email delivery is configured server-side (`{ configured, provider }`); the Account notification settings show a note when it is not (auth required)
@@ -394,7 +397,7 @@ frontend/src/
     ├── UserList/         # User list (Contacts)
     ├── UserProfile/      # User profile detail
     ├── Account/          # Account page: preferences, notification settings, calendar feed,
-    │                     # login methods, account deletion
+    │                     # login methods, devices (sessions), account deletion
     ├── Profile/          # Personal profile: personal information, work roles, certifications
     ├── Teams/            # Team list + team management
     ├── Organization/     # Org general, sites/rooms, work roles, users

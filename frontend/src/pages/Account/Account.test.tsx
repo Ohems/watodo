@@ -10,6 +10,7 @@ import type {
   PushSubscription,
   User,
   UserSelfUpdate,
+  UserSession,
 } from '../../types/index.js';
 import AccountPage from './Account.js';
 
@@ -46,9 +47,27 @@ const mockAuthAccounts: AuthAccount[] = [
   { provider: 'discord', providerAccountId: 'discord-1', createdAt: '2026-01-01T00:00:00.000Z' },
 ];
 
+const mockSessions: UserSession[] = [
+  {
+    id: 1,
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+    createdAt: '2026-01-01T10:00:00.000Z',
+    lastUsedAt: '2026-01-02T10:00:00.000Z',
+    isCurrent: true,
+  },
+  {
+    id: 2,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1',
+    createdAt: '2025-12-30T09:00:00.000Z',
+    lastUsedAt: '2025-12-31T09:00:00.000Z',
+    isCurrent: false,
+  },
+];
+
 interface AccountRoutes {
   currentUser: User;
   authAccounts: AuthAccount[];
+  sessions: UserSession[];
   accountDeleted: boolean;
   preferences: NotificationPreferencesResponse;
   vapidPublicKey: string;
@@ -88,6 +107,18 @@ function mockAccountRoutes(mock: MockApi, state: AccountRoutes) {
   );
   mock.on('GET', '/api/v1/auth/providers', { providers: mockProviders });
   mock.on('GET', '/api/v1/users/@me/auth-accounts', () => state.authAccounts);
+  mock.on('GET', '/api/v1/users/@me/sessions', () => state.sessions);
+  mock.on('DELETE', /\/api\/v1\/users\/@me\/sessions\/\d+$/, () => {
+    const last = mock.calls[mock.calls.length - 1];
+    const id = Number(last.url.split('/sessions/')[1]);
+    state.sessions = state.sessions.filter(s => s.id !== id);
+    return { success: true };
+  });
+  mock.on('POST', '/api/v1/users/@me/sessions/revoke-all', () => {
+    const revoked = state.sessions.filter(s => !s.isCurrent).length;
+    state.sessions = state.sessions.filter(s => s.isCurrent);
+    return { success: true, revoked };
+  });
   mock.on('GET', '/api/v1/users/@me/notification-preferences', () => state.preferences);
   mock.on('PATCH', /\/api\/v1\/users\/@me\/notification-preferences\//, () => {
     const last = mock.calls[mock.calls.length - 1];
@@ -175,6 +206,7 @@ describe('AccountPage', () => {
     state = {
       currentUser: mockUser,
       authAccounts: [...mockAuthAccounts],
+      sessions: mockSessions.map(s => ({ ...s })),
       accountDeleted: false,
       preferences: {
         channels: [...mockPreferences.channels],
@@ -455,6 +487,76 @@ describe('AccountPage', () => {
     renderPage('/account?linkError=Already%20connected%20to%20a%20different%20user');
 
     expect(await screen.findByText('Already connected to a different user')).toBeInTheDocument();
+  });
+
+  it('lists the devices with the current one badged and only other devices revocable', async () => {
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument();
+    // The user agent strings are parsed into readable labels.
+    expect(await screen.findByText('Chrome on Linux')).toBeInTheDocument();
+    expect(screen.getByText('Safari on iOS')).toBeInTheDocument();
+    expect(screen.getByText('This device')).toBeInTheDocument();
+    expect(screen.getAllByText(/Last active/).length).toBeGreaterThan(0);
+    // Only the other device has a revoke button; the current one does not.
+    expect(screen.getAllByRole('button', { name: 'Log out' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Log out all other devices' })).toBeInTheDocument();
+  });
+
+  it('revokes a single device', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+
+    await waitFor(() => {
+      expect(mock.callCount('DELETE', '/api/v1/users/@me/sessions/2')).toBe(1);
+    });
+    // The revoked device disappears; the current one remains.
+    await waitFor(() => {
+      expect(screen.queryByText('Safari on iOS')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Chrome on Linux')).toBeInTheDocument();
+    // No other devices left: the revoke-all button disappears too.
+    expect(
+      screen.queryByRole('button', { name: 'Log out all other devices' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('logs out all other devices, keeping the current one', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out all other devices' }));
+
+    await waitFor(() => {
+      expect(mock.callCount('POST', '/api/v1/users/@me/sessions/revoke-all')).toBe(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Safari on iOS')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Chrome on Linux')).toBeInTheDocument();
+    expect(screen.getByText('This device')).toBeInTheDocument();
+  });
+
+  it('hides the revoke-all button when the current device is the only session', async () => {
+    state.sessions = state.sessions.filter(s => s.isCurrent);
+    renderPage();
+
+    expect(await screen.findByText('Chrome on Linux')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Log out all other devices' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
+  });
+
+  it('shows an error when revoking a device fails', async () => {
+    mock.on('DELETE', /\/api\/v1\/users\/@me\/sessions\/\d+$/, { error: 'Server error' }, 500);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error');
+    // The device is still listed.
+    expect(screen.getByText('Safari on iOS')).toBeInTheDocument();
   });
 
   it('shows the notification settings card grouped into categories, without a welcome toggle', async () => {

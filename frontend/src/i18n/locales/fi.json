@@ -521,6 +521,17 @@
     "connectedAt": "Yhdistetty {{date}}",
     "disconnect": "Katkaise yhteys",
     "cannotDisconnectLast": "Viimeistä kirjautumistapaa ei voi katkaista.",
+    "sessions": {
+      "title": "Laitteet",
+      "description": "Laitteet, joilla olet tällä hetkellä kirjautuneena tilillesi. Kirjaa ulos laitteet, joita et tunnista.",
+      "thisDevice": "Tämä laite",
+      "lastActive": "Viimeksi aktiivinen {{date}}",
+      "unknownDevice": "Tuntematon laite",
+      "revoke": "Kirjaudu ulos",
+      "revokeAll": "Kirjaudu ulos muilta laitteilta",
+      "revokeFailed": "Laitteen uloskirjautuminen epäonnistui",
+      "revokeAllFailed": "Muiden laitteiden uloskirjautuminen epäonnistui"
+    },
     "dangerZone": "Vaarallinen alue",
     "deleteAccount": "Poista tili",
     "deleteAccountDescription": "Poistaa tilisi ja kaikki siihen liittyvät tiedot pysyvästi.",

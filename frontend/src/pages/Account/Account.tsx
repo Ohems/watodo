@@ -33,6 +33,7 @@ import { deleteCurrentUser } from '../../store/session.js';
 import type { DateFormat, TimeFormat, WeekStart } from '../../types/index.js';
 import CalendarFeedCard from './CalendarFeedCard.js';
 import NotificationSettingsCard from './NotificationSettingsCard.js';
+import SessionsCard from './SessionsCard.js';
 
 /** Week start options offered in the preferences. */
 const WEEK_START_OPTIONS: WeekStart[] = ['sunday', 'monday'];
@@ -348,6 +349,8 @@ function AccountPage() {
           </Stack>
         )}
       </Paper>
+
+      <SessionsCard />
 
       <Paper
         shadow="sm"

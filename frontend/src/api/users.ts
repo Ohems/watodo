@@ -7,6 +7,7 @@ import type {
   UserListItem,
   UserPush,
   UserSelfUpdate,
+  UserSession,
 } from '../types/index.js';
 import { api, withQuery } from './base.js';
 
@@ -59,6 +60,24 @@ export const usersApi = api.injectEndpoints({
       invalidatesTags: ['AuthAccounts'],
     }),
 
+    // --- Login sessions (devices, account settings) ---
+
+    getSessions: build.query<UserSession[], void>({
+      query: () => '/api/v1/users/@me/sessions',
+      providesTags: ['Sessions'],
+    }),
+    revokeSession: build.mutation<void, number>({
+      query: sessionId => ({
+        url: `/api/v1/users/@me/sessions/${sessionId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Sessions'],
+    }),
+    revokeOtherSessions: build.mutation<{ success: boolean; revoked: number }, void>({
+      query: () => ({ url: '/api/v1/users/@me/sessions/revoke-all', method: 'POST' }),
+      invalidatesTags: ['Sessions'],
+    }),
+
     // --- Absences (self-service, current user) ---
 
     getMyAbsences: build.query<Absence[], { start?: string; end?: string } | undefined>({
@@ -109,6 +128,9 @@ export const {
   useDeleteCurrentUserMutation,
   useGetAuthAccountsQuery,
   useUnlinkAuthAccountMutation,
+  useGetSessionsQuery,
+  useRevokeSessionMutation,
+  useRevokeOtherSessionsMutation,
   useGetMyAbsencesQuery,
   useCreateAbsenceMutation,
   useUpdateAbsenceMutation,

@@ -77,7 +77,13 @@ export const userListQuerySchema = z.object({
   end: z.iso.datetime().optional(),
 });
 
+/** Path params of the session revocation endpoint. */
+export const sessionParamsSchema = z.object({
+  sessionId: z.coerce.number().int().positive(),
+});
+
 export type UserPush = z.infer<typeof userPushSchema>;
 export type UserSelfUpdate = z.infer<typeof userSelfUpdateSchema>;
 export type UserQuery = z.infer<typeof userQuerySchema>;
 export type UserListQuery = z.infer<typeof userListQuerySchema>;
+export type SessionParams = z.infer<typeof sessionParamsSchema>;

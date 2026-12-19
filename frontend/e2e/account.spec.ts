@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
   adminUser,
+  defaultSessions,
   gotoApp,
   interceptMutation,
   mockAuthAccounts,
@@ -8,6 +9,7 @@ import {
   mockMailStatus,
   mockNotificationPreferences,
   mockPushApis,
+  mockSessions,
   regularUser,
 } from './helpers.js';
 
@@ -483,6 +485,98 @@ test.describe('Account page', () => {
       await expect
         .poll(() => captured.length, { message: 'DELETE auth-accounts/google was called' })
         .toBe(1);
+    });
+  });
+
+  test.describe('devices', () => {
+    test('shows the sessions with the current device badged', async ({ page }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+      await expect(card.getByText('Safari on iOS')).toBeVisible();
+      await expect(card.getByText('This device')).toBeVisible();
+      await expect(card.getByText(/Last active/)).toHaveCount(2);
+      // Only the other device can be logged out individually; the current one
+      // is badged instead. exact: true, because "Log out" is a substring of
+      // "Log out all other devices".
+      await expect(card.getByRole('button', { name: 'Log out', exact: true })).toHaveCount(1);
+      await expect(card.getByRole('button', { name: 'Log out all other devices' })).toBeVisible();
+    });
+
+    test('regular users see and can use the devices card (self-service)', async ({ page }) => {
+      await mockCommonApis(page, regularUser());
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Log out', exact: true })).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Log out all other devices' })).toBeVisible();
+    });
+
+    test('hides the revoke buttons when this device is the only session', async ({ page }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      // Registered after mockCommonApis, so this route wins.
+      await mockSessions(page, [defaultSessions()[0]]);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+      await expect(card.getByText('This device')).toBeVisible();
+      await expect(
+        card.getByRole('button', { name: 'Log out all other devices' }),
+      ).not.toBeVisible();
+      await expect(card.getByRole('button', { name: 'Log out', exact: true })).not.toBeVisible();
+    });
+
+    test('revoking a device calls the DELETE endpoint and removes it from the list', async ({
+      page,
+    }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      await expect(card.getByText('Safari on iOS')).toBeVisible();
+
+      const deleteRequest = page.waitForRequest(
+        req => req.url().includes('/api/v1/users/@me/sessions/2') && req.method() === 'DELETE',
+      );
+      await card.getByRole('button', { name: 'Log out', exact: true }).click();
+
+      const request = await deleteRequest;
+      expect(request.url()).toContain('/api/v1/users/@me/sessions/2');
+      await expect(card.getByText('Safari on iOS')).not.toBeVisible();
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+    });
+
+    test('logging out all other devices calls the revoke-all endpoint and keeps this device', async ({
+      page,
+    }) => {
+      await mockCommonApis(page, testUser);
+      await mockAuthAccounts(page, []);
+      await gotoApp(page, '/account');
+
+      const card = page.getByRole('heading', { name: 'Devices' }).locator('..');
+      const revokeAllRequest = page.waitForRequest(
+        req =>
+          req.url().includes('/api/v1/users/@me/sessions/revoke-all') && req.method() === 'POST',
+      );
+      await card.getByRole('button', { name: 'Log out all other devices' }).click();
+
+      const request = await revokeAllRequest;
+      expect(request.method()).toBe('POST');
+      await expect(card.getByText('Safari on iOS')).not.toBeVisible();
+      await expect(card.getByText('Chrome on Linux')).toBeVisible();
+      await expect(card.getByText('This device')).toBeVisible();
+      // No other devices left: the button disappears.
+      await expect(
+        card.getByRole('button', { name: 'Log out all other devices' }),
+      ).not.toBeVisible();
     });
   });
 

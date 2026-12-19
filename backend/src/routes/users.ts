@@ -5,9 +5,12 @@ import {
   getAuthAccountsHandler,
   getCalendarFeedTokenHandler,
   getCurrentUserHandler,
+  getSessionsHandler,
   getUserHandler,
   getUserListHandler,
   getUsersHandler,
+  revokeOtherSessionsHandler,
+  revokeSessionHandler,
   rotateCalendarFeedTokenHandler,
   unlinkAuthAccountHandler,
   updateCurrentUserHandler,
@@ -22,6 +25,10 @@ interface UserParams {
 
 interface AuthAccountParams {
   Params: { provider: string };
+}
+
+interface SessionParams {
+  Params: { sessionId: string };
 }
 
 export async function userRoutes(app: FastifyInstance): Promise<void> {
@@ -57,6 +64,21 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     '/api/v1/users/@me/auth-accounts/:provider',
     { preHandler: requirePermissions() },
     unlinkAuthAccountHandler,
+  );
+
+  // Login sessions (devices): any authenticated user manages their own.
+  app.get('/api/v1/users/@me/sessions', { preHandler: requirePermissions() }, getSessionsHandler);
+
+  app.delete<SessionParams>(
+    '/api/v1/users/@me/sessions/:sessionId',
+    { preHandler: requirePermissions() },
+    revokeSessionHandler,
+  );
+
+  app.post(
+    '/api/v1/users/@me/sessions/revoke-all',
+    { preHandler: requirePermissions() },
+    revokeOtherSessionsHandler,
   );
 
   app.get('/api/v1/users/list', { preHandler: requirePermissions() }, getUserListHandler);
