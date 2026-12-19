@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ALL_PERMISSIONS,
   hasPermission,
@@ -76,5 +76,53 @@ describe('auth providers', () => {
     expect(getProvider('microsoft').getAuthorizationUrl('s')).toContain(
       'login.microsoftonline.com',
     );
+  });
+
+  it('requests the identify and email scopes from discord', () => {
+    expect(discordProvider.getAuthorizationUrl('s')).toContain('scope=identify+email');
+  });
+
+  describe('discord profile mapping', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    function stubDiscordUser(user: Record<string, unknown>): void {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: () => Promise.resolve(user),
+        }),
+      );
+    }
+
+    it('uses the global name and the account email', async () => {
+      stubDiscordUser({
+        id: '183281247848628224',
+        username: 'ohems',
+        global_name: 'Daniel',
+        email: 'daniel@example.com',
+      });
+      await expect(discordProvider.getProfile('token')).resolves.toEqual({
+        id: '183281247848628224',
+        email: 'daniel@example.com',
+        name: 'Daniel',
+      });
+    });
+
+    it('falls back to the username when the global name is null', async () => {
+      stubDiscordUser({
+        id: '183281247848628224',
+        username: 'ohems',
+        global_name: null,
+        email: null,
+      });
+      await expect(discordProvider.getProfile('token')).resolves.toEqual({
+        id: '183281247848628224',
+        email: null,
+        name: 'ohems',
+      });
+    });
   });
 });
