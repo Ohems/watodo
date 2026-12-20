@@ -1,6 +1,7 @@
-# Runs the unit test suites of both workspaces (backend and frontend) on every
-# push to main. The backend tests run against PGlite, so no database services
-# are needed. The README test badge reads the conclusion of this workflow.
+# Lints the code and runs the unit test suites of both workspaces (backend and
+# frontend) on every push to main. The backend tests run against PGlite, so no
+# database services are needed. The README test badge reads the conclusion of
+# this workflow.
 name: Test
 
 on:
@@ -30,6 +31,9 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
 
       - name: Run tests
         run: npm test
