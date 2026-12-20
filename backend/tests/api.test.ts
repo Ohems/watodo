@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { config } from '../src/config.js';
 import {
@@ -10,6 +10,30 @@ import {
   createUser,
   resetDatabase,
 } from './helpers/fixtures.js';
+
+// The login flow stores its OAuth state in Redis. Mock the Redis module with
+// an in-memory store (the same pattern as first-login.test.ts and
+// account-api.test.ts) so the auth tests are deterministic and do not depend
+// on a Redis server being available. Without the mock, ioredis retries the
+// connection with exponential backoff when Redis is down and the login
+// requests hang instead of failing fast.
+vi.mock('../src/redis.js', () => {
+  const redisStore = new Map<string, string>();
+  return {
+    getRedisClient: () => ({
+      set: async (key: string, value: string) => {
+        redisStore.set(key, value);
+      },
+      get: async (key: string) => redisStore.get(key) ?? null,
+      exists: async (key: string) => (redisStore.has(key) ? 1 : 0),
+      del: async (key: string) => {
+        redisStore.delete(key);
+      },
+    }),
+    connectRedis: async () => {},
+    disconnectRedis: async () => {},
+  };
+});
 
 describe('Health API', () => {
   let app: FastifyInstance;
@@ -109,22 +133,19 @@ describe('Auth API', () => {
   });
 
   describe('GET /api/v1/auth/:provider/login', () => {
-    it('should redirect to Discord on login with a server-generated state bound to a cookie (or 500 if Redis unavailable)', async () => {
+    it('should redirect to Discord on login with a server-generated state bound to a cookie', async () => {
       const response = await app.inject({
         method: 'GET',
         url: '/api/v1/auth/discord/login?returnUrl=/home',
       });
 
-      // 302 if Redis is available, 500 if not
-      expect([302, 500]).toContain(response.statusCode);
-      if (response.statusCode === 302) {
-        const location = response.headers.location as string;
-        expect(location).toContain('discord.com/oauth2/authorize');
-        const state = new URL(location).searchParams.get('state');
-        expect(state).toBeTruthy();
-        // The state is bound to this browser via a short-lived httpOnly cookie.
-        expect(response.headers['set-cookie']).toContain(`oauth_state=${state}`);
-      }
+      expect(response.statusCode).toBe(302);
+      const location = response.headers.location as string;
+      expect(location).toContain('discord.com/oauth2/authorize');
+      const state = new URL(location).searchParams.get('state');
+      expect(state).toBeTruthy();
+      // The state is bound to this browser via a short-lived httpOnly cookie.
+      expect(response.headers['set-cookie']).toContain(`oauth_state=${state}`);
     });
 
     it('should ignore a client-supplied state parameter', async () => {
@@ -133,11 +154,9 @@ describe('Auth API', () => {
         url: '/api/v1/auth/discord/login?state=attacker-controlled',
       });
 
-      expect([302, 500]).toContain(response.statusCode);
-      if (response.statusCode === 302) {
-        const location = response.headers.location as string;
-        expect(location).not.toContain('state=attacker-controlled');
-      }
+      expect(response.statusCode).toBe(302);
+      const location = response.headers.location as string;
+      expect(location).not.toContain('state=attacker-controlled');
     });
 
     it('should return 400 on login with an unsupported provider', async () => {
@@ -173,19 +192,25 @@ describe('Auth API', () => {
         url: `/api/v1/auth/discord/login?returnUrl=${encodeURIComponent(config.appUrl)}`,
       });
 
-      // 302 if Redis is available, 500 if not; the returnUrl itself must pass validation
-      expect([302, 500]).toContain(response.statusCode);
+      // The returnUrl itself must pass validation
+      expect(response.statusCode).toBe(302);
     });
 
-    it('should redirect to the provider on login for each supported provider (or 500 if Redis unavailable)', async () => {
+    it('should redirect to the provider on login for each supported provider', async () => {
+      const authorizationUrls: Record<string, string> = {
+        discord: 'discord.com/oauth2/authorize',
+        google: 'accounts.google.com/o/oauth2/v2/auth',
+        microsoft: 'login.microsoftonline.com',
+      };
       for (const provider of ['discord', 'google', 'microsoft']) {
         const response = await app.inject({
           method: 'GET',
           url: `/api/v1/auth/${provider}/login?state=test-state-${provider}`,
         });
 
-        // 302 if Redis is available, 500 if not; providers without credentials are rejected with 400
-        expect([302, 400, 500]).toContain(response.statusCode);
+        // All providers are configured via the placeholder credentials in .env.test
+        expect(response.statusCode).toBe(302);
+        expect(response.headers.location).toContain(authorizationUrls[provider]);
       }
     });
   });
