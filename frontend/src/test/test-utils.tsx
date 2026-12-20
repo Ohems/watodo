@@ -31,7 +31,16 @@ export function renderWithProviders(ui: React.ReactElement, options: RenderOptio
   window.history.pushState({}, '', options.route ?? '/');
   const tree = (
     <Provider store={store}>
-      <MantineProvider>
+      {/* hideDetached defaults to true, which makes floating-ui's hide
+          middleware mark popover references as hidden. jsdom has no layout
+          (empty viewport rect), so the reference always counts as fully
+          clipped and Mantine renders open dropdowns with an inline
+          display: none - the focus trap then finds no focusable element and
+          logs a warning. Disabling it in tests keeps dropdowns rendered the
+          way they appear in a browser. */}
+      <MantineProvider
+        theme={{ components: { Popover: { defaultProps: { hideDetached: false } } } }}
+      >
         <BrowserRouter>{ui}</BrowserRouter>
       </MantineProvider>
     </Provider>

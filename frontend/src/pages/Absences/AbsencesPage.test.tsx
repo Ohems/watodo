@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type MockApi, mockApi } from '../../test/api-mock.js';
 import { renderWithProviders } from '../../test/test-utils.js';
@@ -63,12 +63,25 @@ function formatDate(d: Date): string {
 /**
  * Picks a date in the date field with the given label. The picker opens on
  * the current month, so the date must be in the current month. Day buttons
- * are labelled with their full date (e.g. "10 November 2026").
+ * are labelled with their full date (e.g. "10 November 2026"). The day button
+ * is searched within the dropdown owned by this input (the dropdown's
+ * aria-labelledby is the input id): the previously picked field's dropdown
+ * stays mounted while its exit transition runs and shows the same day names.
  */
 async function pickDate(label: RegExp, date: Date) {
-  fireEvent.click(screen.getByLabelText(label));
+  const input = screen.getByLabelText(label);
+  fireEvent.click(input);
   const dayName = `${date.getDate()} ${date.toLocaleString('en-GB', { month: 'long' })} ${date.getFullYear()}`;
-  fireEvent.click(await screen.findByRole('button', { name: dayName }));
+  const dropdown = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>(
+      `[data-dates-dropdown][aria-labelledby="${input.id}"]`,
+    );
+    if (!el) {
+      throw new Error(`Dropdown for input ${input.id} is not mounted yet`);
+    }
+    return el;
+  });
+  fireEvent.click(await within(dropdown).findByRole('button', { name: dayName }));
 }
 
 describe('AbsencesPage', () => {
